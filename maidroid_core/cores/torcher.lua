@@ -23,9 +23,15 @@ local function on_stop(self)
 	self.is_placing = nil
 end
 
-local function is_dark(pos)
-	local light_level = minetest.get_node_light(pos)
-	return light_level <= 5
+-- needs_torch reports whether it is dark at a position where a torch can stand.
+local function needs_torch(pos)
+	local light_level = minetest.get_node_light(pos) -- nil if not loaded.
+	if light_level == nil or light_level > 5 or minetest.get_node(pos).name ~= "air" then
+		return false
+	end
+	local under = minetest.get_node(vector.add(pos, {x = 0, y = -1, z = 0}))
+	local def = minetest.registered_nodes[under.name]
+	return def ~= nil and def.walkable
 end
 
 local function on_step(self, dtime)
@@ -80,7 +86,7 @@ local function on_step(self, dtime)
 			local front = self:get_front() -- if it is dark, set touch.
 			local wield_stack = self:get_wield_item_stack()
 
-			if is_dark(front)
+			if needs_torch(front)
 			and (wield_stack:get_name() == "default:torch"
 			or self:move_main_to_wield(function (itemname) return itemname == "default:torch" end)) then
 				self.time_counter = 0
@@ -100,7 +106,7 @@ local function on_step(self, dtime)
 			local front = self:get_front() -- if it is dark, set touch.
 			local wield_stack = self:get_wield_item_stack()
 
-			if is_dark(front)
+			if needs_torch(front)
 			and (wield_stack:get_name() == "default:torch"
 			or self:move_main_to_wield(function (itemname) return itemname == "default:torch" end)) then
 				self.time_counter = 0
