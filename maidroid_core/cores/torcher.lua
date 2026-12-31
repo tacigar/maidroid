@@ -66,6 +66,10 @@ local function on_step(self, dtime)
 
 	local player = self:get_nearest_player(10)
 	if player == nil then
+		if self.state == state.ACCOMPANY then
+			self.state = state.IDLE
+			self.object:set_velocity{x = 0, y = self.object:get_velocity().y, z = 0}
+		end
 		self:set_animation(maidroid.animation_frames.STAND)
 		return
 	end
