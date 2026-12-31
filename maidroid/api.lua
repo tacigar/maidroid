@@ -237,26 +237,41 @@ end
 
 ---------------------------------------------------------------------
 
--- maidroid.manufacturing_data represents a table that contains manufacturing data.
--- this table's keys are product names, and values are manufacturing numbers
--- that has been already manufactured.
-maidroid.manufacturing_data = (function()
-	local file_name = minetest.get_worldpath() .. "/manufacturing_data"
+-- manufacturing numbers identify maidroids and name their inventories, so a
+-- number must never be used twice. They are kept in the mod storage, which is
+-- saved periodically, because shutdown callbacks aren't called on a crash.
+local storage = minetest.get_mod_storage()
 
-	minetest.register_on_shutdown(function()
-		local file = io.open(file_name, "w")
-		file:write(minetest.serialize(maidroid.manufacturing_data))
-		file:close()
-	end)
-
-	local file = io.open(file_name, "r")
-	if file ~= nil then
-		local data = file:read("*a")
-		file:close()
-		return minetest.deserialize(data)
+-- older versions kept the numbers in this file.
+local legacy_manufacturing_data = (function()
+	local file = io.open(minetest.get_worldpath() .. "/manufacturing_data", "r")
+	if file == nil then
+		return {}
 	end
-	return {}
+	local data = file:read("*a")
+	file:close()
+	return minetest.deserialize(data) or {}
 end) ()
+
+local function get_next_number(product_name)
+	if storage:contains(product_name) then
+		return storage:get_int(product_name)
+	end
+	return legacy_manufacturing_data[product_name] or 0
+end
+
+local function take_next_number(product_name)
+	local number = get_next_number(product_name)
+	storage:set_int(product_name, number + 1)
+	return number
+end
+
+-- active maidroids by the name of their inventory.
+local active_maidroids = {}
+
+local function get_inventory_name(product_name, number)
+	return product_name .. "_" .. tostring(number)
+end
 
 --------------------------------------------------------------------
 
@@ -371,14 +386,10 @@ end
 function maidroid.register_maidroid(product_name, def)
 	maidroid.registered_maidroids[product_name] = def
 
-	-- initialize manufacturing number of a new maidroid.
-	if maidroid.manufacturing_data[product_name] == nil then
-		maidroid.manufacturing_data[product_name] = 0
-	end
-
 	-- create_inventory creates a new inventory, and returns it.
 	local function create_inventory(self)
-		self.inventory_name = product_name .. "_" .. tostring(self.manufacturing_number)
+		self.inventory_name = get_inventory_name(product_name, self.manufacturing_number)
+		active_maidroids[self.inventory_name] = self
 		local inventory = minetest.create_detached_inventory(self.inventory_name, {
 			on_put = function(inv, listname, index, stack, player)
 				if listname == "core" then
@@ -477,9 +488,12 @@ function maidroid.register_maidroid(product_name, def)
 		self.owner_name = data["owner_name"] or ""
 
 		local number = data["manufacturing_number"]
-		if number == nil then
-			number = maidroid.manufacturing_data[product_name]
-			maidroid.manufacturing_data[product_name] = number + 1
+		if number == nil or active_maidroids[get_inventory_name(product_name, number)] then
+			-- a new maidroid, or one that got the number of another maidroid
+			-- because an older version lost the counter in a crash.
+			number = take_next_number(product_name)
+		elseif number >= get_next_number(product_name) then
+			storage:set_int(product_name, number + 1)
 		end
 		self.manufacturing_number = number
 
@@ -505,6 +519,13 @@ function maidroid.register_maidroid(product_name, def)
 		else
 			self.object:set_velocity{x = 0, y = 0, z = 0}
 			self.object:set_acceleration{x = 0, y = -10, z = 0}
+		end
+	end
+
+	-- on_deactivate is a callback function that is called when the object is unloaded or removed.
+	local function on_deactivate(self)
+		if active_maidroids[self.inventory_name] == self then
+			active_maidroids[self.inventory_name] = nil
 		end
 	end
 
@@ -621,6 +642,7 @@ function maidroid.register_maidroid(product_name, def)
 
 		-- callback methods.
 		on_activate                  = on_activate,
+		on_deactivate                = on_deactivate,
 		on_step                      = on_step,
 		on_rightclick                = on_rightclick,
 		on_punch                     = on_punch,
