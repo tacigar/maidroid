@@ -1,0 +1,2 @@
+# URL of the MCP server (mcp_server/server.mjs) that maidroids take commands from.
+maidroid_agent_url (URL of the MCP server) string http://127.0.0.1:8765
