@@ -8,9 +8,13 @@ do -- register core writer
 	local dye_item_map = {
 		["dye:red"]    = "maidroid_core:basic",
 		["dye:yellow"] = "maidroid_core:farming",
-		["dye:white"]  = "maidroid_core:ocr",
-		["dye:orange"] = "maidroid_core:torcher"
+		["dye:orange"] = "maidroid_core:torcher",
 	}
+
+	-- the OCR core is only registered if pdisc is installed.
+	if minetest.registered_items["maidroid_core:ocr"] then
+		dye_item_map["dye:white"] = "maidroid_core:ocr"
+	end
 
 	local node_box = {
 		type = "fixed",
