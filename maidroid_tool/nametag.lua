@@ -26,6 +26,10 @@ minetest.register_craftitem("maidroid_tool:nametag", {
 			local name = luaentity.name
 
 			if maidroid.is_maidroid(name) then
+				if not luaentity:is_operable_by(user) then
+					return nil
+				end
+
 				local player_name = user:get_player_name()
 				local nametag = minetest.formspec_escape(luaentity.nametag or "")
 
@@ -53,7 +57,7 @@ minetest.register_on_player_receive_fields(function(player, formname, fields)
 	-- the maidroid may be gone, and the player may wield another item now.
 	local luaentity = object:get_luaentity()
 	local itemstack = player:get_wielded_item()
-	if luaentity
+	if luaentity and luaentity:is_operable_by(player)
 	and itemstack:get_name() == "maidroid_tool:nametag" then
 		luaentity.nametag = fields.name
 		object:set_nametag_attributes{text = fields.name}

@@ -106,6 +106,13 @@ function maidroid.maidroid.get_owner(self, range_distance)
 	return owner
 end
 
+-- maidroid.maidroid.is_operable_by reports whether a player may operate the maidroid.
+function maidroid.maidroid.is_operable_by(self, player)
+	local player_name = player:get_player_name()
+	return self.owner_name == "" or self.owner_name == player_name
+		or minetest.check_player_privs(player_name, "protection_bypass")
+end
+
 -- maidroid.maidroid.get_front returns a position in front of the maidroid.
 function maidroid.maidroid.get_front(self)
 	local direction = self:get_look_direction()
@@ -444,6 +451,12 @@ function maidroid.register_maidroid(product_name, def)
 		self:update_infotext()
 	end
 
+	-- can_access reports whether a player can use the inventory. The inventory may
+	-- still be shown to a player after the maidroid was captured or unloaded.
+	local function can_access(self, player)
+		return self.object:get_pos() ~= nil and self:is_operable_by(player)
+	end
+
 	-- create_inventory creates a new inventory, and returns it.
 	local function create_inventory(self)
 		self.inventory_name = get_inventory_name(product_name, self.manufacturing_number)
@@ -456,6 +469,9 @@ function maidroid.register_maidroid(product_name, def)
 			end,
 
 			allow_put = function(inv, listname, index, stack, player)
+				if not can_access(self, player) then
+					return 0
+				end
 				-- only cores can put to a core inventory.
 				if listname == "main" then
 					return stack:get_count()
@@ -474,7 +490,7 @@ function maidroid.register_maidroid(product_name, def)
 			end,
 
 			allow_take = function(inv, listname, index, stack, player)
-				if listname == "wield_item" then
+				if listname == "wield_item" or not can_access(self, player) then
 					return 0
 				end
 				return stack:get_count()
@@ -491,7 +507,8 @@ function maidroid.register_maidroid(product_name, def)
 			end,
 
 			allow_move = function(inv, from_list, from_index, to_list, to_index, count, player)
-				if to_list == "wield_item" then
+				if to_list == "wield_item" or from_list == "wield_item"
+				or not can_access(self, player) then
 					return 0
 				end
 
@@ -657,6 +674,11 @@ function maidroid.register_maidroid(product_name, def)
 
 	-- on_rightclick is a callback function that is called when a player right-click them.
 	local function on_rightclick(self, clicker)
+		if not self:is_operable_by(clicker) then
+			minetest.chat_send_player(clicker:get_player_name(),
+				"This maidroid is owned by " .. self.owner_name .. ".")
+			return
+		end
 		minetest.show_formspec(
 			clicker:get_player_name(),
 			"maidroid:gui",
@@ -670,9 +692,11 @@ function maidroid.register_maidroid(product_name, def)
 			return
 		end
 
-		self.pause = not self.pause
-		set_running(self, should_run(self))
-		self:update_infotext()
+		if self:is_operable_by(puncher) then
+			self.pause = not self.pause
+			set_running(self, should_run(self))
+			self:update_infotext()
+		end
 		return true -- a punch by a player is an operation, it doesn't hurt.
 	end
 
@@ -710,6 +734,7 @@ function maidroid.register_maidroid(product_name, def)
 		get_core_name                = maidroid.maidroid.get_core_name,
 		get_nearest_player           = maidroid.maidroid.get_nearest_player,
 		get_owner                    = maidroid.maidroid.get_owner,
+		is_operable_by               = maidroid.maidroid.is_operable_by,
 		get_front                    = maidroid.maidroid.get_front,
 		get_front_node               = maidroid.maidroid.get_front_node,
 		get_look_direction           = maidroid.maidroid.get_look_direction,

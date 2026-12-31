@@ -20,6 +20,12 @@ minetest.register_tool("maidroid_tool:capture_rod", {
 			return
 		end
 
+		if not luaentity:is_operable_by(user) then
+			minetest.chat_send_player(user:get_player_name(),
+				"This maidroid is owned by " .. luaentity.owner_name .. ".")
+			return
+		end
+
 		local drop_pos = vector.add(obj:get_pos(), {x = 0, y = 1, z = 0})
 		local maidroid_name = string.split(luaentity.name, ":")[2]
 		local stack = ItemStack("maidroid_tool:captured_" .. maidroid_name .. "_egg")
