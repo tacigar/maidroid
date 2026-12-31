@@ -527,17 +527,20 @@ function maidroid.register_maidroid(product_name, def)
 		local all_objects = minetest.get_objects_inside_radius(pos, radius)
 
 		for _, obj in ipairs(all_objects) do
-			if not obj:is_player() and obj:get_luaentity() then
-				local itemstring = obj:get_luaentity().itemstring
+			local luaentity = obj:get_luaentity()
 
-				if minetest.registered_items[itemstring] ~= nil then
-					local inv = self:get_inventory()
-					local stack = ItemStack(itemstring)
-					local leftover = inv:add_item("main", stack)
+			if luaentity and luaentity.name == "__builtin:item" then
+				local stack = ItemStack(luaentity.itemstring)
 
-					minetest.add_item(obj:get_pos(), leftover)
-					obj:get_luaentity().itemstring = ""
-					obj:remove()
+				if not stack:is_empty() and stack:is_known() then
+					local leftover = self:add_item_to_main(stack)
+
+					if leftover:is_empty() then
+						luaentity.itemstring = ""
+						obj:remove()
+					elseif leftover:get_count() < stack:get_count() then
+						luaentity:set_item(leftover)
+					end
 				end
 			end
 		end
