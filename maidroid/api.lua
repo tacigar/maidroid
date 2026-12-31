@@ -328,6 +328,16 @@ function maidroid.register_core(core_name, def)
 	})
 end
 
+-- maidroid.spawn creates a maidroid owned by a player.
+-- staticdata is optional, and is what get_staticdata of a maidroid returned.
+function maidroid.spawn(pos, product_name, owner_name, staticdata)
+	local data = staticdata and minetest.deserialize(staticdata) or {}
+	data.owner_name = owner_name
+
+	local object = minetest.add_entity(pos, product_name, minetest.serialize(data))
+	return object and object:get_luaentity()
+end
+
 -- maidroid.register_egg registers a definition of a new egg.
 function maidroid.register_egg(egg_name, def)
 	maidroid.registered_eggs[egg_name] = def
@@ -340,12 +350,14 @@ function maidroid.register_egg(egg_name, def)
 		on_use = function(itemstack, user, pointed_thing)
 			if pointed_thing.above ~= nil and def.product_name ~= nil then
 				-- set maidroid's direction.
-				local new_maidroid = minetest.add_entity(pointed_thing.above, def.product_name)
-				new_maidroid:get_luaentity():set_yaw_by_direction(
-					vector.subtract(user:get_pos(), new_maidroid:get_pos())
+				local new_maidroid = maidroid.spawn(
+					pointed_thing.above, def.product_name, user:get_player_name())
+				if not new_maidroid then
+					return nil
+				end
+				new_maidroid:set_yaw_by_direction(
+					vector.subtract(user:get_pos(), new_maidroid.object:get_pos())
 				)
-				new_maidroid:get_luaentity().owner_name = user:get_player_name()
-				new_maidroid:get_luaentity():update_infotext()
 
 				itemstack:take_item()
 				return itemstack
@@ -459,23 +471,21 @@ function maidroid.register_maidroid(product_name, def)
 	-- on_activate is a callback function that is called when the object is created or recreated.
 	local function on_activate(self, staticdata)
 		-- parse the staticdata, and compose a inventory.
-		if staticdata == "" then
-			self.manufacturing_number = maidroid.manufacturing_data[product_name]
-			maidroid.manufacturing_data[product_name] = maidroid.manufacturing_data[product_name] + 1
-			create_inventory(self)
+		local data = staticdata ~= "" and minetest.deserialize(staticdata) or {}
 
-		else
-			-- if static data is not empty string, this object has beed already created.
-			local data = minetest.deserialize(staticdata)
+		self.nametag = data["nametag"] or ""
+		self.owner_name = data["owner_name"] or ""
 
-			self.manufacturing_number = data["manufacturing_number"]
-			self.nametag = data["nametag"]
-			self.owner_name = data["owner_name"]
+		local number = data["manufacturing_number"]
+		if number == nil then
+			number = maidroid.manufacturing_data[product_name]
+			maidroid.manufacturing_data[product_name] = number + 1
+		end
+		self.manufacturing_number = number
 
-			local inventory = create_inventory(self)
-			for list_name, list in pairs(data["inventory"]) do
-				inventory:set_list(list_name, list)
-			end
+		local inventory = create_inventory(self)
+		for list_name, list in pairs(data["inventory"] or {}) do
+			inventory:set_list(list_name, list)
 		end
 
 		self:update_infotext()

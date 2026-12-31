@@ -74,14 +74,14 @@ for name, _ in pairs(maidroid.registered_maidroids) do
 				return
 			end
 
-			local meta = itemstack:get_metadata()
-			local obj = minetest.add_entity(pointed_thing.above, name)
-			local luaentity = obj:get_luaentity()
+			-- the user becomes the owner, so that a maidroid can be handed over.
+			local luaentity = maidroid.spawn(pointed_thing.above, name,
+				user:get_player_name(), itemstack:get_meta():get_string(""))
+			if not luaentity then
+				return
+			end
+			local obj = luaentity.object
 			luaentity:set_yaw_by_direction(vector.subtract(user:get_pos(), obj:get_pos()))
-			luaentity:on_activate(meta)
-
-			-- FIXME: this is workaround
-			maidroid.manufacturing_data[name] = maidroid.manufacturing_data[name] - 1
 
 			local pos = vector.add(obj:get_pos(), {x = 0, y = -0.2, z = 0})
 			minetest.sound_play("maidroid_tool_capture_rod_open_egg", {pos = pos})
