@@ -240,7 +240,6 @@ plant = function(self, dtime)
 	if self.time_counters[1] >= 15 then
 		if is_plantable_place(self.destination) then
 			local stack = self:get_wield_item_stack()
-			local itemname = stack:get_name()
 
 			local pointed_thing = {
 				type = "node",
@@ -248,8 +247,7 @@ plant = function(self, dtime)
 				above = self.destination,
 			}
 			farming.place_seed(stack, minetest.get_player_by_name(self.owner_name), pointed_thing, stack:get_name())
-
-			stack:take_item(1)
+			-- place_seed took the seed from the stack if it was planted.
 			self:set_wield_item_stack(stack)
 		end
 		to_walk_randomly(self)
