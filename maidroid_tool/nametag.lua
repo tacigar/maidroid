@@ -4,9 +4,6 @@
 ------------------------------------------------------------
 
 local formspec = "size[4,1.25]"
-			.. default.gui_bg
-			.. default.gui_bg_img
- 			.. default.gui_slots
 			.. "button_exit[3,0.25;1,0.875;apply_name;Apply]"
 			.. "field[0.5,0.5;2.75,1;name;name;%s]"
 

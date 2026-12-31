@@ -25,9 +25,6 @@ do -- register egg writer
 
 	local formspec = { -- want to change.
 		["inactive"] = "size[8,9]"
-			.. default.gui_bg
-			.. default.gui_bg_img
-			.. default.gui_slots
 			.. "label[3.75,0;Egg]"
 			.. "list[current_name;main;3.5,0.5;1,1;]"
 			.. "label[2.75,2;Coal]"
@@ -48,9 +45,6 @@ do -- register egg writer
 				meter_percent = (time % 8) * (100 / 8)
 			end
 			return "size[8,9]"
-				.. default.gui_bg
-				.. default.gui_bg_img
-				.. default.gui_slots
 				.. "label[3.75,0;Egg]"
 				.. "list[current_name;main;3.5,0.5;1,1;]"
 				.. "label[2.75,2;Coal]"
