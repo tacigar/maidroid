@@ -144,6 +144,20 @@ jmp start
 インベントリを開く, 殴って一時停止する, 名前を付ける, 捕獲する, といった操作ができるのは所有者 (と `protection_bypass` 権限を持つプレイヤー) だけです.
 捕獲した Maidroid を放すと, 放したプレイヤーが新しい所有者になります.
 
+## コーディングエージェントからの操作
+
+追加mod `maidroid_agent` を有効にすると、Claude CodeなどのコーディングエージェントからMCP経由でメイドを操作できます。ほかのコアの動きは変わりません。
+
+1. `maidroid_agent` を有効にし、`minetest.conf` でHTTPの使用を許可します: `secure.http_mods = maidroid_agent`
+2. MCPサーバーを起動します（Node.js 18以降。追加パッケージは不要）: `node mcp_server/server.mjs`
+3. エージェントに登録します: `claude mcp add --transport http maidroid http://127.0.0.1:8765/mcp`
+4. 空のコアとメセクリスタルからAgent Coreをクラフトし、メイドの `Core` スロットに入れます。
+
+使えるツールは `list_maids`、`observe`、`move_to`、`dig`、`place`、`say` です。メイドは所有者として保護に従い、採掘には適切な道具が必要で、所有者がログインしている間だけ働きます。メイドを殴ると一時停止します。
+
+MCPサーバーは127.0.0.1だけで待ち受け、認証はありません。同じコンピューター上のプログラムは、Agent Coreを入れたすべてのメイドを操作できます。
+ポートを変えるには、環境変数 `MAIDROID_PORT` と設定 `maidroid_agent_url` を変更します。ゲームが別のホスト名でサーバーに接続する場合（コンテナなど）は、その名前を `MAIDROID_ALLOWED_HOSTS` に加えます。
+
 ## 依存 MOD
 
 - bucket
