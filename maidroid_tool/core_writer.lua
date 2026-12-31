@@ -93,7 +93,7 @@ do -- register core writer
 			"maidroid_tool_core_writer_right.png^[transformFX",
 			{
 				backface_culling = false,
-				image = "maidroid_tool_core_writer_front_active.png^[transformFX",
+				name = "maidroid_tool_core_writer_front_active.png^[transformFX",
 
 				animation = {
 					type      = "vertical_frames",
@@ -104,7 +104,7 @@ do -- register core writer
 			},
 			{
 				backface_culling = false,
-				image = "maidroid_tool_core_writer_front_active.png",
+				name = "maidroid_tool_core_writer_front_active.png",
 
 				animation = {
 					type      = "vertical_frames",
@@ -195,6 +195,7 @@ do
 		node_box    = node_box,
 		paramtype   = "light",
 		paramtype2  = "facedir",
+		groups      = {not_in_creative_inventory = 1},
 	})
 
 	local function on_activate(self, staticdata)
@@ -228,10 +229,13 @@ do
 	end
 
 	minetest.register_entity("maidroid_tool:core_entity", {
-		physical        = false,
-		visual          = "wielditem",
-		visual_size     = {x = 0.5, y = 0.5},
-		collisionbox    = {0, 0, 0, 0, 0, 0},
+		initial_properties = {
+			physical     = false,
+			visual       = "wielditem",
+			visual_size  = {x = 0.5, y = 0.5},
+			collisionbox = {0, 0, 0, 0, 0, 0},
+		},
+
 		on_activate     = on_activate,
 		start_rotate    = start_rotate,
 		stop_rotate     = stop_rotate,

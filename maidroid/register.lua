@@ -14,7 +14,6 @@ for i = 1, 15 do
 	local egg_img_name = "maidroid_maidroid_mk" .. tostring(i) .. "_egg.png"
 	maidroid.register_maidroid(product_name, {
 		hp_max     = 10,
-		weight     = 20,
 		mesh       = "maidroid.b3d",
 		textures   = {texture_name},
 		egg_image  = egg_img_name,

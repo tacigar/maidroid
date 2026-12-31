@@ -197,7 +197,7 @@ function maidroid_tool._aux.register_writer(nodename, options)
 			drawtype                       = "nodebox",
 			paramtype                      = "light",
 			paramtype2                     = "facedir",
-			groups                         = {cracky = 2},
+			groups                         = {cracky = 2, not_in_creative_inventory = 1},
 			is_ground_content              = false,
 			sounds                         = default.node_sound_stone_defaults(),
 			node_box                       = node_box,

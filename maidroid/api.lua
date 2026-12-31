@@ -265,6 +265,7 @@ end) ()
 do
 	minetest.register_craftitem("maidroid:dummy_empty_craftitem", {
 		wield_image = "maidroid_dummy_empty_craftitem.png",
+		groups      = {not_in_creative_inventory = 1},
 	})
 
 	local function on_activate(self, staticdata)
@@ -296,12 +297,17 @@ do
 	end
 
 	minetest.register_entity("maidroid:dummy_item", {
-		hp_max		     = 1,
-		visual		     = "wielditem",
-		visual_size	   = {x = 0.025, y = 0.025},
-		collisionbox	 = {0, 0, 0, 0, 0, 0},
-		physical	     = false,
-		textures	     = {"air"},
+		initial_properties = {
+			hp_max       = 1,
+			visual       = "wielditem",
+			visual_size  = {x = 0.025, y = 0.025},
+			collisionbox = {0, 0, 0, 0, 0, 0},
+			physical     = false,
+			pointable    = false,
+			textures     = {"air"},
+			static_save  = false, -- a maidroid creates it on activation.
+		},
+
 		on_activate	   = on_activate,
 		on_step        = on_step,
 		itemname       = "",
@@ -586,20 +592,17 @@ function maidroid.register_maidroid(product_name, def)
 
 	-- register a definition of a new maidroid.
 	minetest.register_entity(product_name, {
-		-- basic initial properties
-		hp_max                       = def.hp_max,
-		weight                       = def.weight,
-		mesh                         = def.mesh,
-		textures                     = def.textures,
-
-		physical                     = true,
-		visual                       = "mesh",
-		visual_size                  = {x = 7.5, y = 7.5},
-		collisionbox                 = {-0.25, -0.375, -0.25, 0.25, 0.75, 0.25},
-		is_visible                   = true,
-		makes_footstep_sound         = true,
-		infotext                     = "",
-		nametag                      = "",
+		initial_properties = {
+			hp_max              = def.hp_max,
+			mesh                = def.mesh,
+			textures            = def.textures,
+			physical            = true,
+			visual              = "mesh",
+			visual_size         = {x = 7.5, y = 7.5},
+			collisionbox        = {-0.25, -0.375, -0.25, 0.25, 0.75, 0.25},
+			is_visible          = true,
+			makes_footstep_sound = true,
+		},
 
 		-- extra initial properties
 		pause                        = false,

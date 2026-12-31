@@ -76,7 +76,7 @@ do -- register egg writer
 			"maidroid_tool_egg_writer_right.png^[transformFX",
 			{
 				backface_culling = false,
-				image = "maidroid_tool_egg_writer_front_active.png^[transformFX",
+				name = "maidroid_tool_egg_writer_front_active.png^[transformFX",
 
 				animation = {
 					type      = "vertical_frames",
@@ -87,7 +87,7 @@ do -- register egg writer
 			},
 			{
 				backface_culling = false,
-				image = "maidroid_tool_egg_writer_front_active.png",
+				name = "maidroid_tool_egg_writer_front_active.png",
 
 				animation = {
 					type      = "vertical_frames",
@@ -260,11 +260,15 @@ do -- register a definition of an egg entity
 	end
 
 	minetest.register_entity("maidroid_tool:egg_entity", {
-		hp_max           = 1,
-		visual           = "wielditem",
-		visual_size      = {x = 0.2, y = 0.2},
-		collisionbox     = {0, 0, 0, 0, 0, 0},
-		physical         = false,
+		initial_properties = {
+			hp_max           = 1,
+			visual           = "wielditem",
+			visual_size      = {x = 0.2, y = 0.2},
+			collisionbox     = {0, 0, 0, 0, 0, 0},
+			physical         = false,
+			automatic_rotate = 1,
+		},
+
 		on_activate      = on_activate,
 		start_move       = start_move,
 		stop_move        = stop_move,
