@@ -23,11 +23,11 @@ minetest.register_tool("maidroid_tool:capture_rod", {
 		local drop_pos = vector.add(obj:get_pos(), {x = 0, y = 1, z = 0})
 		local maidroid_name = string.split(luaentity.name, ":")[2]
 		local stack = ItemStack("maidroid_tool:captured_" .. maidroid_name .. "_egg")
-		stack:set_metadata(luaentity:get_staticdata())
+		stack:get_meta():set_string("", luaentity:get_staticdata())
 
 		obj:remove()
 		minetest.add_item(drop_pos, stack)
-		itemstack:add_wear(65535 / (rod_uses - 1))
+		itemstack:add_wear(math.floor(65535 / (rod_uses - 1)))
 
 		minetest.sound_play("maidroid_tool_capture_rod_use", {pos = drop_pos})
 		minetest.add_particlespawner({
