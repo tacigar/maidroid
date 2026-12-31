@@ -95,6 +95,17 @@ function maidroid.maidroid.get_nearest_player(self, range_distance)
 	return player
 end
 
+-- maidroid.maidroid.get_owner returns the player object of the owner, or nil
+-- if the owner is offline or (when given) further away than range_distance.
+function maidroid.maidroid.get_owner(self, range_distance)
+	local owner = minetest.get_player_by_name(self.owner_name)
+	if owner and range_distance
+	and vector.distance(self.object:get_pos(), owner:get_pos()) > range_distance then
+		return nil
+	end
+	return owner
+end
+
 -- maidroid.maidroid.get_front returns a position in front of the maidroid.
 function maidroid.maidroid.get_front(self)
 	local direction = self:get_look_direction()
@@ -593,7 +604,7 @@ function maidroid.register_maidroid(product_name, def)
 	-- on_step is a callback function that is called every delta times.
 	local function on_step(self, dtime)
 		-- if owner didn't login, the maidroid does nothing.
-		if not minetest.get_player_by_name(self.owner_name) then
+		if not self:get_owner() then
 			return
 		end
 
@@ -667,6 +678,7 @@ function maidroid.register_maidroid(product_name, def)
 		get_core                     = maidroid.maidroid.get_core,
 		get_core_name                = maidroid.maidroid.get_core_name,
 		get_nearest_player           = maidroid.maidroid.get_nearest_player,
+		get_owner                    = maidroid.maidroid.get_owner,
 		get_front                    = maidroid.maidroid.get_front,
 		get_front_node               = maidroid.maidroid.get_front_node,
 		get_look_direction           = maidroid.maidroid.get_look_direction,

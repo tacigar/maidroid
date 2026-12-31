@@ -18,7 +18,7 @@ local function on_stop(self)
 end
 
 local function on_step(self, dtime)
-	local player = self:get_nearest_player(10)
+	local player = self:get_owner(10)
 	if player == nil then
 		if self.state == state.ACCOMPANY then
 			self.state = state.IDLE
