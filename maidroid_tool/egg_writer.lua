@@ -180,28 +180,18 @@ end -- register egg writer
 
 do -- register a definition of an egg entity
 	local function on_activate(self, staticdata)
-		self.object:set_properties{textures={"maidroid:empty_egg"}}
-		self.object:set_properties{automatic_rotate = 1}
+		local data = staticdata ~= "" and minetest.deserialize(staticdata) or {}
 
-		if staticdata ~= "" then
-			local data = minetest.deserialize(staticdata)
+		self.is_moving   = data["is_moving"] or false
+		self.current_egg = data["current_egg"] or "maidroid:empty_egg"
+		self.object:set_properties{textures = {self.current_egg}}
 
-			self.is_moving       = data["is_moving"]
-			self.center_position = data["center_position"]
-			self.current_egg     = data["current_egg"]
-
-			self.object:set_properties{textures={self.current_egg}}
-			self:initialize(self.center_position)
-
-			if self.is_moving then
-				self:start_move()
-			end
-		else
-			self.object:set_properties{textures={"maidroid:empty_egg"}}
-		end
+		-- older versions could save an egg without center_position. such an egg
+		-- hasn't moved yet, so that it is still at the center.
+		self:initialize(data["center_position"] or self.object:get_pos())
 	end
 
-	local function start_move(self, output)
+	local function start_move(self)
 		self.is_moving = true
 	end
 
