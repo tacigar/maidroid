@@ -113,6 +113,20 @@ jmp start
 </tr>
 </table>
 
+## Operate Maidroids from a Coding Agent
+
+With the optional mod `maidroid_agent`, a coding agent such as Claude Code can operate maidroids over MCP. The other cores work as before.
+
+1. Enable `maidroid_agent`, and allow it to use HTTP in `minetest.conf`: `secure.http_mods = maidroid_agent`
+2. Start the MCP server (Node.js 18 or later, no other packages needed): `node mcp_server/server.mjs`
+3. Add it to the agent: `claude mcp add --transport http maidroid http://127.0.0.1:8765/mcp`
+4. Craft an Agent Core from an empty core and a mese crystal, and put it into the `Core` slot of a maidroid.
+
+The agent can use `list_maids`, `observe`, `move_to`, `dig`, `place` and `say`. Maidroids respect protection as their owner, need proper tools to dig, and only work while the owner is online. Punch a maidroid to pause it.
+
+The MCP server only listens on 127.0.0.1 and has no authentication: every program on the computer can operate all maidroids that have the Agent Core.
+To change the port, set the environment variable `MAIDROID_PORT` and the setting `maidroid_agent_url`. If the game reaches the server by another host name (for example from a container), add the name to `MAIDROID_ALLOWED_HOSTS`.
+
 ## Dependencies
 
 - bucket

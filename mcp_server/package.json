@@ -1,0 +1,9 @@
+{
+  "name": "maidroid-mcp-server",
+  "description": "MCP server that lets coding agents operate maidroids",
+  "private": true,
+  "type": "module",
+  "license": "LGPL-2.1-or-later",
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "node server.mjs", "test": "node --test" }
+}
