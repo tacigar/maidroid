@@ -10,8 +10,8 @@ local maidroid_instruction_set = {
 		return true, {pos.x, pos.y, pos.z}
 	end,
 
-	getvelocity = function()
-		local vel = self.vel
+	getvelocity = function(_, thread)
+		local vel = thread.droid.vel
 		return true, {vel.x, vel.y, vel.z}
 	end,
 
