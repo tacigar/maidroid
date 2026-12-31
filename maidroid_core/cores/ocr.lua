@@ -100,10 +100,9 @@ local function get_code(self)
 	for i = 1,#list do
 		local stack = list[i]
 		if stack:get_name() == "default:book_written" then
-			local data = minetest.deserialize(stack:get_metadata())
-			if data
-			and data.title == "main" then
-				return data.text
+			local meta = stack:get_meta()
+			if meta:get_string("title") == "main" then
+				return meta:get_string("text")
 			end
 		end
 	end
