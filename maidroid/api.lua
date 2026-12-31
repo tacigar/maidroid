@@ -397,6 +397,53 @@ end
 function maidroid.register_maidroid(product_name, def)
 	maidroid.registered_maidroids[product_name] = def
 
+	-- set_running starts, resumes or pauses the core.
+	local function set_running(self, running)
+		if self.running == running then
+			return
+		end
+		self.running = running
+
+		local core = self:get_core()
+		if running then
+			if core and self.core_started then
+				core.on_resume(self)
+			elseif core then
+				self.core_started = true
+				core.on_start(self)
+			end
+		else
+			if core and self.core_started then
+				core.on_pause(self)
+			end
+			-- nobody controls the maidroid now, so that it must not keep walking.
+			self.object:set_velocity{x = 0, y = self.object:get_velocity().y, z = 0}
+		end
+	end
+
+	local function should_run(self)
+		return not self.pause and self:get_owner() ~= nil
+	end
+
+	local function on_core_inserted(self)
+		self.core_started = false
+		local core = self:get_core()
+		if core and self.running then
+			self.core_started = true
+			core.on_start(self)
+		end
+		self:update_infotext()
+	end
+
+	local function on_core_removed(self, core_name)
+		local core = maidroid.registered_cores[core_name]
+		if core and self.core_started then
+			core.on_stop(self)
+		end
+		self.core_started = false
+		self:update_infotext()
+	end
+
 	-- create_inventory creates a new inventory, and returns it.
 	local function create_inventory(self)
 		self.inventory_name = get_inventory_name(product_name, self.manufacturing_number)
@@ -404,11 +451,7 @@ function maidroid.register_maidroid(product_name, def)
 		local inventory = minetest.create_detached_inventory(self.inventory_name, {
 			on_put = function(inv, listname, index, stack, player)
 				if listname == "core" then
-					local core_name = stack:get_name()
-					local core = maidroid.registered_cores[core_name]
-					core.on_start(self)
-
-					self:update_infotext()
+					on_core_inserted(self)
 				end
 			end,
 
@@ -426,11 +469,7 @@ function maidroid.register_maidroid(product_name, def)
 
 			on_take = function(inv, listname, index, stack, player)
 				if listname == "core" then
-					local core_name = stack:get_name()
-					local core = maidroid.registered_cores[core_name]
-					core.on_stop(self)
-
-					self:update_infotext()
+					on_core_removed(self, stack:get_name())
 				end
 			end,
 
@@ -442,17 +481,12 @@ function maidroid.register_maidroid(product_name, def)
 			end,
 
 			on_move = function(inv, from_list, from_index, to_list, to_index, count, player)
-				if to_list == "core" or from_list == "core" then
-					local core_name = inv:get_stack(to_list, to_index):get_name()
-					local core = maidroid.registered_cores[core_name]
-
-					if to_list == "core" then
-						core.on_start(self)
-					elseif from_list == "core" then
-						core.on_stop(self)
-					end
-
-					self:update_infotext()
+				if from_list == to_list then
+					return
+				elseif to_list == "core" then
+					on_core_inserted(self)
+				elseif from_list == "core" then
+					on_core_removed(self, inv:get_stack(to_list, to_index):get_name())
 				end
 			end,
 
@@ -497,6 +531,7 @@ function maidroid.register_maidroid(product_name, def)
 
 		self.nametag = data["nametag"] or ""
 		self.owner_name = data["owner_name"] or ""
+		self.pause = data["pause"] or false
 
 		local number = data["manufacturing_number"]
 		if number == nil or active_maidroids[get_inventory_name(product_name, number)] then
@@ -524,13 +559,12 @@ function maidroid.register_maidroid(product_name, def)
 		dummy_item:set_attach(self.object, "Arm_R", {x = 0.065, y = 0.50, z = -0.15}, {x = -45, y = 0, z = 0})
 		dummy_item:get_luaentity().maidroid_object = self.object
 
-		local core = self:get_core()
-		if core ~= nil then
-			core.on_start(self)
-		else
-			self.object:set_velocity{x = 0, y = 0, z = 0}
-			self.object:set_acceleration{x = 0, y = -10, z = 0}
-		end
+		self.object:set_velocity{x = 0, y = 0, z = 0}
+		self.object:set_acceleration{x = 0, y = -10, z = 0}
+
+		-- the core is started by on_step.
+		self.running = false
+		self.core_started = false
 	end
 
 	-- on_deactivate is a callback function that is called when the object is unloaded or removed.
@@ -560,6 +594,7 @@ function maidroid.register_maidroid(product_name, def)
 			["manufacturing_number"] = self.manufacturing_number,
 			["nametag"] = self.nametag,
 			["owner_name"] = self.owner_name,
+			["pause"] = self.pause,
 			["inventory"] = {},
 		}
 
@@ -603,6 +638,8 @@ function maidroid.register_maidroid(product_name, def)
 
 	-- on_step is a callback function that is called every delta times.
 	local function on_step(self, dtime)
+		set_running(self, should_run(self))
+
 		-- if owner didn't login, the maidroid does nothing.
 		if not self:get_owner() then
 			return
@@ -613,7 +650,7 @@ function maidroid.register_maidroid(product_name, def)
 
 		-- do core method.
 		local core = self:get_core()
-		if (not self.pause) and core then
+		if self.running and core then
 			core.on_step(self, dtime)
 		end
 	end
@@ -628,20 +665,9 @@ function maidroid.register_maidroid(product_name, def)
 	end
 
 	-- on_punch is a callback function that is called when a player punch then.
-	local function on_punch(self, puncher, time_from_last_punch, tool_capabilities, dir)
-		local core = self:get_core()
-		if self.pause == true then
-			self.pause = false
-			if core then
-				core.on_resume(self)
-			end
-		else
-			self.pause = true
-			if core then
-				core.on_pause(self)
-			end
-		end
-
+	local function on_punch(self)
+		self.pause = not self.pause
+		set_running(self, should_run(self))
 		self:update_infotext()
 	end
 

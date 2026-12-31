@@ -117,7 +117,9 @@ local function on_start(self)
 	local parsed_code = pdisc.parse(get_code(self) or dummycode)
 	self.thread = pdisc.create_thread(function(thread)
 		thread.flush = function(self)
-			mylog(self.log)
+			if self.log ~= "" then
+				mylog(self.log)
+			end
 			self.log = ""
 			return true
 		end
