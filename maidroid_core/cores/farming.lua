@@ -23,20 +23,22 @@ local CHANGE_DIRECTION_TIME_INTERVAL = 30
 local MAX_WALK_TIME = 120
 
 -- is_plantable_place reports whether maidroid can plant any seed.
-local function is_plantable_place(pos)
+local function is_plantable_place(self, pos)
 	local node = minetest.get_node(pos)
 	local lpos = vector.add(pos, {x = 0, y = -1, z = 0})
 	local lnode = minetest.get_node(lpos)
 	return node.name == "air"
 		and minetest.get_item_group(lnode.name, "soil") > 1
+		and not minetest.is_protected(pos, self.owner_name)
+		and not minetest.is_protected(lpos, self.owner_name)
 end
 
 -- is_mowable_place reports whether maidroid can mow.
-local function is_mowable_place(pos)
+local function is_mowable_place(self, pos)
 	local node = minetest.get_node(pos)
 	for _, plant in ipairs(target_plants) do
 		if plant == node.name then
-			return true
+			return not minetest.is_protected(pos, self.owner_name)
 		end
 	end
 	return false
@@ -79,7 +81,8 @@ walk_randomly = function(self, dtime)
 		local wield_stack = self:get_wield_item_stack()
 		if minetest.get_item_group(wield_stack:get_name(), "seed") > 0
 		or self:has_item_in_main(function(itemname)	return (minetest.get_item_group(itemname, "seed") > 0) end) then
-			local destination = _aux.search_surrounding(self.object:get_pos(), is_plantable_place, searching_range)
+			local destination = _aux.search_surrounding(self.object:get_pos(),
+				function(pos) return is_plantable_place(self, pos) end, searching_range)
 			if destination ~= nil then
 				local path = minetest.find_path(self.object:get_pos(), destination, 10, 1, 1, "A*")
 
@@ -90,7 +93,8 @@ walk_randomly = function(self, dtime)
 			end
 		end
 		-- if couldn't find path to plant, try to mow.
-		local destination = _aux.search_surrounding(self.object:get_pos(), is_mowable_place, searching_range)
+		local destination = _aux.search_surrounding(self.object:get_pos(),
+				function(pos) return is_mowable_place(self, pos) end, searching_range)
 		if destination ~= nil then
 			local path = minetest.find_path(self.object:get_pos(), destination, 10, 1, 1, "A*")
 			if path ~= nil then -- to walk to mow state.
@@ -238,7 +242,7 @@ end
 
 plant = function(self, dtime)
 	if self.time_counters[1] >= 15 then
-		if is_plantable_place(self.destination) then
+		if is_plantable_place(self, self.destination) then
 			local stack = self:get_wield_item_stack()
 
 			local pointed_thing = {
@@ -259,7 +263,7 @@ end
 
 mow = function(self, dtime)
 	if self.time_counters[1] >= 15 then
-		if is_mowable_place(self.destination) then
+		if is_mowable_place(self, self.destination) then
 			local destnode = minetest.get_node(self.destination)
 			minetest.remove_node(self.destination)
 			local stacks = minetest.get_node_drops(destnode.name)
