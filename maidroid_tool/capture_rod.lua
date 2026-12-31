@@ -17,7 +17,7 @@ minetest.register_tool("maidroid_tool:capture_rod", {
 			return
 		end
 
-		local drop_pos = vector.add(obj:getpos(), {x = 0, y = 1, z = 0})
+		local drop_pos = vector.add(obj:get_pos(), {x = 0, y = 1, z = 0})
 		local maidroid_name = string.split(luaentity.name, ":")[2]
 		local stack = ItemStack("maidroid_tool:captured_" .. maidroid_name .. "_egg")
 		stack:set_metadata(luaentity:get_staticdata())
@@ -74,13 +74,13 @@ for name, _ in pairs(maidroid.registered_maidroids) do
 			local meta = itemstack:get_metadata()
 			local obj = minetest.add_entity(pointed_thing.above, name)
 			local luaentity = obj:get_luaentity()
-			luaentity:set_yaw_by_direction(vector.subtract(user:getpos(), obj:getpos()))
+			luaentity:set_yaw_by_direction(vector.subtract(user:get_pos(), obj:get_pos()))
 			luaentity:on_activate(meta)
 
 			-- FIXME: this is workaround
 			maidroid.manufacturing_data[name] = maidroid.manufacturing_data[name] - 1
 
-			local pos = vector.add(obj:getpos(), {x = 0, y = -0.2, z = 0})
+			local pos = vector.add(obj:get_pos(), {x = 0, y = -0.2, z = 0})
 			minetest.sound_play("maidroid_tool_capture_rod_open_egg", {pos = pos})
 			minetest.add_particlespawner({
 				amount = 30,

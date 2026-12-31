@@ -240,15 +240,15 @@ do -- register a definition of an egg entity
 				y = math.sin(self.angle * math.pi / 180.0) * 0.025,
 				z = length * math.sin(self.angle * math.pi / 180.0),
 			})
-			self.object:setpos(new_position)
+			self.object:set_pos(new_position)
 		else
-			local cur_position = self.object:getpos()
+			local cur_position = self.object:get_pos()
 			local new_position = {
 				x = cur_position.x,
 				y = self.center_position.y + math.sin(self.angle * math.pi / 180.0) * 0.025,
 				z = cur_position.z,
 			}
-			self.object:setpos(new_position)
+			self.object:set_pos(new_position)
 		end
 	end
 
@@ -256,7 +256,7 @@ do -- register a definition of an egg entity
 		self.angle = 0
 		self.center_position = pos
 		local init_pos = vector.add(pos, {x = 0.15, y = 0, z = 0})
-		self.object:setpos(init_pos)
+		self.object:set_pos(init_pos)
 	end
 
 	minetest.register_entity("maidroid_tool:egg_entity", {

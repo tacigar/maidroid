@@ -6,7 +6,7 @@
 local maidroid_instruction_set = {
 	-- popular (similars in lua_api) information gathering functions
 	getpos = function(_, thread)
-		local pos = thread.droid.object:getpos()
+		local pos = thread.droid.object:get_pos()
 		return true, {pos.x, pos.y, pos.z}
 	end,
 
@@ -16,12 +16,12 @@ local maidroid_instruction_set = {
 	end,
 
 	getacceleration = function(_, thread)
-		local acc = thread.droid.object:getacceleration()
+		local acc = thread.droid.object:get_acceleration()
 		return true, {acc.x, acc.y, acc.z}
 	end,
 
 	getyaw = function(_, thread)
-		return true, thread.droid.object:getyaw()
+		return true, thread.droid.object:get_yaw()
 	end,
 
 	-- other info functions
@@ -35,7 +35,7 @@ local maidroid_instruction_set = {
 		if type(p) ~= "number" then
 			return false, "unsupported argument"
 		end
-		thread.droid.object:setyaw(p)
+		thread.droid.object:set_yaw(p)
 		return true
 	end,
 
@@ -57,7 +57,7 @@ local maidroid_instruction_set = {
 		end
 
 		-- play sound
-		local p = droid.object:getpos()
+		local p = droid.object:get_pos()
 		p.y = p.y - 1
 		local node_under = minetest.get_node(p).name
 		local def = minetest.registered_nodes[node_under]
@@ -71,13 +71,13 @@ local maidroid_instruction_set = {
 		end
 
 		-- perform jump
-		droid.vel.y = math.sqrt(-2 * h * droid.object:getacceleration().y)
-		droid.object:setvelocity(droid.vel)
+		droid.vel.y = math.sqrt(-2 * h * droid.object:get_acceleration().y)
+		droid.object:set_velocity(droid.vel)
 		return true, true
 	end,
 
 	beep = function(_, thread)
-		minetest.sound_play("maidroid_beep", {pos = thread.droid.object:getpos()})
+		minetest.sound_play("maidroid_beep", {pos = thread.droid.object:get_pos()})
 		return true
 	end,
 }
@@ -110,8 +110,8 @@ local function get_code(self)
 end
 
 local function on_start(self)
-	self.object:setacceleration{x = 0, y = -10, z = 0}
-	self.object:setvelocity{x = 0, y = 0, z = 0}
+	self.object:set_acceleration{x = 0, y = -10, z = 0}
+	self.object:set_velocity{x = 0, y = 0, z = 0}
 	self.vel = {x = 0, y = 0, z = 0}
 	self.vel_prev = self.vel
 
@@ -134,7 +134,7 @@ local function on_step(self)
 		return
 	end
 	self.vel_prev = self.vel
-	self.vel = self.object:getvelocity()
+	self.vel = self.object:get_velocity()
 
 	thread:try_rebirth()
 end
@@ -151,7 +151,7 @@ local function on_stop(self)
 	self.thread:exit()
 	self.thread = nil
 
-	self.object:setvelocity{x = 0, y = 0, z = 0}
+	self.object:set_velocity{x = 0, y = 0, z = 0}
 end
 
 -- register a definition of a new core.
