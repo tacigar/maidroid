@@ -25,9 +25,6 @@ do -- register egg writer
 
 	local formspec = { -- want to change.
 		["inactive"] = "size[8,9]"
-			.. default.gui_bg
-			.. default.gui_bg_img
-			.. default.gui_slots
 			.. "label[3.75,0;Egg]"
 			.. "list[current_name;main;3.5,0.5;1,1;]"
 			.. "label[2.75,2;Coal]"
@@ -41,16 +38,13 @@ do -- register egg writer
 
 		["active"] = function(time)
 			local arrow_percent = (100 / 40) * time
-			local merter_percent = 0
+			local meter_percent
 			if time % 16 >= 8 then
 				meter_percent = (8 - (time % 8)) * (100 / 8)
 			else
 				meter_percent = (time % 8) * (100 / 8)
 			end
 			return "size[8,9]"
-				.. default.gui_bg
-				.. default.gui_bg_img
-				.. default.gui_slots
 				.. "label[3.75,0;Egg]"
 				.. "list[current_name;main;3.5,0.5;1,1;]"
 				.. "label[2.75,2;Coal]"
@@ -76,7 +70,7 @@ do -- register egg writer
 			"maidroid_tool_egg_writer_right.png^[transformFX",
 			{
 				backface_culling = false,
-				image = "maidroid_tool_egg_writer_front_active.png^[transformFX",
+				name = "maidroid_tool_egg_writer_front_active.png^[transformFX",
 
 				animation = {
 					type      = "vertical_frames",
@@ -87,7 +81,7 @@ do -- register egg writer
 			},
 			{
 				backface_culling = false,
-				image = "maidroid_tool_egg_writer_front_active.png",
+				name = "maidroid_tool_egg_writer_front_active.png",
 
 				animation = {
 					type      = "vertical_frames",
@@ -129,35 +123,39 @@ do -- register egg writer
 		},
 	}
 
+	local function get_entity_position(pos)
+		return {x = pos.x, y = pos.y + 0.25, z = pos.z} -- egg entity is above.
+	end
+
 	local function get_nearest_egg_entity(pos)
-		pos.y = pos.y + 0.25 -- egg entity is above.
-		local all_objects = minetest.get_objects_inside_radius(pos, 0.35)
+		local all_objects = minetest.get_objects_inside_radius(get_entity_position(pos), 0.35)
 		for _, object in ipairs(all_objects) do
-			if object:get_luaentity() ~= nil and object:get_luaentity().name == "maidroid_tool:egg_entity" then
-				return object:get_luaentity()
+			local luaentity = object:get_luaentity()
+			if luaentity and luaentity.name == "maidroid_tool:egg_entity" then
+				return luaentity
 			end
 		end
 		return nil
 	end
 
+	local function add_egg_entity(pos)
+		local object = minetest.add_entity(get_entity_position(pos), "maidroid_tool:egg_entity")
+		return object and object:get_luaentity()
+	end
+
+	-- the entity may be lost, for example by /clearobjects.
 	local function on_deactivate(pos, output)
-		local egg_entity = get_nearest_egg_entity(pos)
-		egg_entity:stop_move(output)
+		local egg_entity = get_nearest_egg_entity(pos) or add_egg_entity(pos)
+		if egg_entity then
+			egg_entity:stop_move(output)
+		end
 	end
 
 	local function on_activate(pos)
-		local egg_entity = get_nearest_egg_entity(pos)
-		egg_entity.object:set_properties{textures={"maidroid:empty_egg"}}
-		egg_entity:start_move(output)
-	end
-
-	local function on_metadata_inventory_put_to_main(pos)
-		local center_position = {
-			x = pos.x, y = pos.y + 0.25, z = pos.z
-		}
-		local egg_entity = minetest.add_entity(center_position, "maidroid_tool:egg_entity")
-		local lua_entity = egg_entity:get_luaentity()
-		lua_entity:initialize(center_position)
+		local egg_entity = get_nearest_egg_entity(pos) or add_egg_entity(pos)
+		if egg_entity then
+			egg_entity:start_move()
+		end
 	end
 
 	local function on_metadata_inventory_take_from_main(pos)
@@ -178,7 +176,7 @@ do -- register egg writer
 		on_deactivate                         = on_deactivate,
 		empty_itemname                        = "maidroid:empty_egg",
 		dye_item_map                          = dye_item_map,
-		on_metadata_inventory_put_to_main     = on_metadata_inventory_put_to_main,
+		on_metadata_inventory_put_to_main     = add_egg_entity,
 		on_metadata_inventory_take_from_main  = on_metadata_inventory_take_from_main,
 	})
 
@@ -186,28 +184,18 @@ end -- register egg writer
 
 do -- register a definition of an egg entity
 	local function on_activate(self, staticdata)
-		self.object:set_properties{textures={"maidroid:empty_egg"}}
-		self.object:set_properties{automatic_rotate = 1}
+		local data = staticdata ~= "" and minetest.deserialize(staticdata) or {}
 
-		if staticdata ~= "" then
-			local data = minetest.deserialize(staticdata)
+		self.is_moving   = data["is_moving"] or false
+		self.current_egg = data["current_egg"] or "maidroid:empty_egg"
+		self.object:set_properties{textures = {self.current_egg}}
 
-			self.is_moving       = data["is_moving"]
-			self.center_position = data["center_position"]
-			self.current_egg     = data["current_egg"]
-
-			self.object:set_properties{textures={self.current_egg}}
-			self:initialize(self.center_position)
-
-			if self.is_moving then
-				self:start_move()
-			end
-		else
-			self.object:set_properties{textures={"maidroid:empty_egg"}}
-		end
+		-- older versions could save an egg without center_position. such an egg
+		-- hasn't moved yet, so that it is still at the center.
+		self:initialize(data["center_position"] or self.object:get_pos())
 	end
 
-	local function start_move(self, output)
+	local function start_move(self)
 		self.is_moving = true
 	end
 
@@ -240,15 +228,15 @@ do -- register a definition of an egg entity
 				y = math.sin(self.angle * math.pi / 180.0) * 0.025,
 				z = length * math.sin(self.angle * math.pi / 180.0),
 			})
-			self.object:setpos(new_position)
+			self.object:set_pos(new_position)
 		else
-			local cur_position = self.object:getpos()
+			local cur_position = self.object:get_pos()
 			local new_position = {
 				x = cur_position.x,
 				y = self.center_position.y + math.sin(self.angle * math.pi / 180.0) * 0.025,
 				z = cur_position.z,
 			}
-			self.object:setpos(new_position)
+			self.object:set_pos(new_position)
 		end
 	end
 
@@ -256,15 +244,19 @@ do -- register a definition of an egg entity
 		self.angle = 0
 		self.center_position = pos
 		local init_pos = vector.add(pos, {x = 0.15, y = 0, z = 0})
-		self.object:setpos(init_pos)
+		self.object:set_pos(init_pos)
 	end
 
 	minetest.register_entity("maidroid_tool:egg_entity", {
-		hp_max           = 1,
-		visual           = "wielditem",
-		visual_size      = {x = 0.2, y = 0.2},
-		collisionbox     = {0, 0, 0, 0, 0, 0},
-		physical         = false,
+		initial_properties = {
+			hp_max           = 1,
+			visual           = "wielditem",
+			visual_size      = {x = 0.2, y = 0.2},
+			collisionbox     = {0, 0, 0, 0, 0, 0},
+			physical         = false,
+			automatic_rotate = 1,
+		},
+
 		on_activate      = on_activate,
 		start_move       = start_move,
 		stop_move        = stop_move,

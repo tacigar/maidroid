@@ -78,12 +78,12 @@ end
 -- is the nearest to the maidroid.
 function maidroid.maidroid.get_nearest_player(self, range_distance)
 	local player, min_distance = nil, range_distance
-	local position = self.object:getpos()
+	local position = self.object:get_pos()
 
 	local all_objects = minetest.get_objects_inside_radius(position, range_distance)
 	for _, object in pairs(all_objects) do
 		if object:is_player() then
-			local player_position = object:getpos()
+			local player_position = object:get_pos()
 			local distance = vector.distance(position, player_position)
 
 			if distance < min_distance then
@@ -93,6 +93,24 @@ function maidroid.maidroid.get_nearest_player(self, range_distance)
 		end
 	end
 	return player
+end
+
+-- maidroid.maidroid.get_owner returns the player object of the owner, or nil
+-- if the owner is offline or (when given) further away than range_distance.
+function maidroid.maidroid.get_owner(self, range_distance)
+	local owner = minetest.get_player_by_name(self.owner_name)
+	if owner and range_distance
+	and vector.distance(self.object:get_pos(), owner:get_pos()) > range_distance then
+		return nil
+	end
+	return owner
+end
+
+-- maidroid.maidroid.is_operable_by reports whether a player may operate the maidroid.
+function maidroid.maidroid.is_operable_by(self, player)
+	local player_name = player:get_player_name()
+	return self.owner_name == "" or self.owner_name == player_name
+		or minetest.check_player_privs(player_name, "protection_bypass")
 end
 
 -- maidroid.maidroid.get_front returns a position in front of the maidroid.
@@ -110,7 +128,7 @@ function maidroid.maidroid.get_front(self)
 		direction.z = 0
 	end
 
-	return vector.add(vector.round(self.object:getpos()), direction)
+	return vector.add(vector.round(self.object:get_pos()), direction)
 end
 
 -- maidroid.maidroid.get_front_node returns a node that exists in front of the maidroid.
@@ -122,7 +140,7 @@ end
 -- maidroid.maidroid.get_look_direction returns a normalized vector that is
 -- the maidroid's looking direction.
 function maidroid.maidroid.get_look_direction(self)
-	local yaw = self.object:getyaw()
+	local yaw = self.object:get_yaw()
 	return vector.normalize{x = -math.sin(yaw), y = 0.0, z = math.cos(yaw)}
 end
 
@@ -135,7 +153,7 @@ end
 -- maidroid.maidroid.set_yaw_by_direction sets the maidroid's yaw
 -- by a direction vector.
 function maidroid.maidroid.set_yaw_by_direction(self, direction)
-	self.object:setyaw(math.atan2(direction.z, direction.x) - math.pi / 2)
+	self.object:set_yaw(math.atan2(direction.z, direction.x) - math.pi / 2)
 end
 
 -- maidroid.maidroid.get_wield_item_stack returns the maidroid's wield item's stack.
@@ -195,12 +213,12 @@ end
 
 -- maidroid.maidroid.change_direction change direction to destination and velocity vector.
 function maidroid.maidroid.change_direction(self, destination)
-  local position = self.object:getpos()
+  local position = self.object:get_pos()
   local direction = vector.subtract(destination, position)
 	direction.y = 0
   local velocity = vector.multiply(vector.normalize(direction), 1.5)
 
-  self.object:setvelocity(velocity)
+  self.object:set_velocity(velocity)
 	self:set_yaw_by_direction(direction)
 end
 
@@ -212,7 +230,7 @@ function maidroid.maidroid.change_direction_randomly(self)
 		z = math.random(0, 5) * 2 - 5,
 	}
 	local velocity = vector.multiply(vector.normalize(direction), 1.5)
-	self.object:setvelocity(velocity)
+	self.object:set_velocity(velocity)
 	self:set_yaw_by_direction(direction)
 end
 
@@ -237,26 +255,41 @@ end
 
 ---------------------------------------------------------------------
 
--- maidroid.manufacturing_data represents a table that contains manufacturing data.
--- this table's keys are product names, and values are manufacturing numbers
--- that has been already manufactured.
-maidroid.manufacturing_data = (function()
-	local file_name = minetest.get_worldpath() .. "/manufacturing_data"
+-- manufacturing numbers identify maidroids and name their inventories, so a
+-- number must never be used twice. They are kept in the mod storage, which is
+-- saved periodically, because shutdown callbacks aren't called on a crash.
+local storage = minetest.get_mod_storage()
 
-	minetest.register_on_shutdown(function()
-		local file = io.open(file_name, "w")
-		file:write(minetest.serialize(maidroid.manufacturing_data))
-		file:close()
-	end)
-
-	local file = io.open(file_name, "r")
-	if file ~= nil then
-		local data = file:read("*a")
-		file:close()
-		return minetest.deserialize(data)
+-- older versions kept the numbers in this file.
+local legacy_manufacturing_data = (function()
+	local file = io.open(minetest.get_worldpath() .. "/manufacturing_data", "r")
+	if file == nil then
+		return {}
 	end
-	return {}
+	local data = file:read("*a")
+	file:close()
+	return minetest.deserialize(data) or {}
 end) ()
+
+local function get_next_number(product_name)
+	if storage:contains(product_name) then
+		return storage:get_int(product_name)
+	end
+	return legacy_manufacturing_data[product_name] or 0
+end
+
+local function take_next_number(product_name)
+	local number = get_next_number(product_name)
+	storage:set_int(product_name, number + 1)
+	return number
+end
+
+-- active maidroids by the name of their inventory.
+local active_maidroids = {}
+
+local function get_inventory_name(product_name, number)
+	return product_name .. "_" .. tostring(number)
+end
 
 --------------------------------------------------------------------
 
@@ -265,6 +298,7 @@ end) ()
 do
 	minetest.register_craftitem("maidroid:dummy_empty_craftitem", {
 		wield_image = "maidroid_dummy_empty_craftitem.png",
+		groups      = {not_in_creative_inventory = 1},
 	})
 
 	local function on_activate(self, staticdata)
@@ -296,12 +330,17 @@ do
 	end
 
 	minetest.register_entity("maidroid:dummy_item", {
-		hp_max		     = 1,
-		visual		     = "wielditem",
-		visual_size	   = {x = 0.025, y = 0.025},
-		collisionbox	 = {0, 0, 0, 0, 0, 0},
-		physical	     = false,
-		textures	     = {"air"},
+		initial_properties = {
+			hp_max       = 1,
+			visual       = "wielditem",
+			visual_size  = {x = 0.025, y = 0.025},
+			collisionbox = {0, 0, 0, 0, 0, 0},
+			physical     = false,
+			pointable    = false,
+			textures     = {"air"},
+			static_save  = false, -- a maidroid creates it on activation.
+		},
+
 		on_activate	   = on_activate,
 		on_step        = on_step,
 		itemname       = "",
@@ -322,6 +361,16 @@ function maidroid.register_core(core_name, def)
 	})
 end
 
+-- maidroid.spawn creates a maidroid owned by a player.
+-- staticdata is optional, and is what get_staticdata of a maidroid returned.
+function maidroid.spawn(pos, product_name, owner_name, staticdata)
+	local data = staticdata and minetest.deserialize(staticdata) or {}
+	data.owner_name = owner_name
+
+	local object = minetest.add_entity(pos, product_name, minetest.serialize(data))
+	return object and object:get_luaentity()
+end
+
 -- maidroid.register_egg registers a definition of a new egg.
 function maidroid.register_egg(egg_name, def)
 	maidroid.registered_eggs[egg_name] = def
@@ -334,12 +383,14 @@ function maidroid.register_egg(egg_name, def)
 		on_use = function(itemstack, user, pointed_thing)
 			if pointed_thing.above ~= nil and def.product_name ~= nil then
 				-- set maidroid's direction.
-				local new_maidroid = minetest.add_entity(pointed_thing.above, def.product_name)
-				new_maidroid:get_luaentity():set_yaw_by_direction(
-					vector.subtract(user:getpos(), new_maidroid:getpos())
+				local new_maidroid = maidroid.spawn(
+					pointed_thing.above, def.product_name, user:get_player_name())
+				if not new_maidroid then
+					return nil
+				end
+				new_maidroid:set_yaw_by_direction(
+					vector.subtract(user:get_pos(), new_maidroid.object:get_pos())
 				)
-				new_maidroid:get_luaentity().owner_name = user:get_player_name()
-				new_maidroid:get_luaentity():update_infotext()
 
 				itemstack:take_item()
 				return itemstack
@@ -353,26 +404,74 @@ end
 function maidroid.register_maidroid(product_name, def)
 	maidroid.registered_maidroids[product_name] = def
 
-	-- initialize manufacturing number of a new maidroid.
-	if maidroid.manufacturing_data[product_name] == nil then
-		maidroid.manufacturing_data[product_name] = 0
+	-- set_running starts, resumes or pauses the core.
+	local function set_running(self, running)
+		if self.running == running then
+			return
+		end
+		self.running = running
+
+		local core = self:get_core()
+		if running then
+			if core and self.core_started then
+				core.on_resume(self)
+			elseif core then
+				self.core_started = true
+				core.on_start(self)
+			end
+		else
+			if core and self.core_started then
+				core.on_pause(self)
+			end
+			-- nobody controls the maidroid now, so that it must not keep walking.
+			self.object:set_velocity{x = 0, y = self.object:get_velocity().y, z = 0}
+		end
+	end
+
+	local function should_run(self)
+		return not self.pause and self:get_owner() ~= nil
+	end
+
+	local function on_core_inserted(self)
+		self.core_started = false
+		local core = self:get_core()
+		if core and self.running then
+			self.core_started = true
+			core.on_start(self)
+		end
+		self:update_infotext()
+	end
+
+	local function on_core_removed(self, core_name)
+		local core = maidroid.registered_cores[core_name]
+		if core and self.core_started then
+			core.on_stop(self)
+		end
+		self.core_started = false
+		self:update_infotext()
+	end
+
+	-- can_access reports whether a player can use the inventory. The inventory may
+	-- still be shown to a player after the maidroid was captured or unloaded.
+	local function can_access(self, player)
+		return self.object:get_pos() ~= nil and self:is_operable_by(player)
 	end
 
 	-- create_inventory creates a new inventory, and returns it.
 	local function create_inventory(self)
-		self.inventory_name = product_name .. "_" .. tostring(self.manufacturing_number)
+		self.inventory_name = get_inventory_name(product_name, self.manufacturing_number)
+		active_maidroids[self.inventory_name] = self
 		local inventory = minetest.create_detached_inventory(self.inventory_name, {
 			on_put = function(inv, listname, index, stack, player)
 				if listname == "core" then
-					local core_name = stack:get_name()
-					local core = maidroid.registered_cores[core_name]
-					core.on_start(self)
-
-					self:update_infotext()
+					on_core_inserted(self)
 				end
 			end,
 
 			allow_put = function(inv, listname, index, stack, player)
+				if not can_access(self, player) then
+					return 0
+				end
 				-- only cores can put to a core inventory.
 				if listname == "main" then
 					return stack:get_count()
@@ -386,38 +485,30 @@ function maidroid.register_maidroid(product_name, def)
 
 			on_take = function(inv, listname, index, stack, player)
 				if listname == "core" then
-					local core_name = stack:get_name()
-					local core = maidroid.registered_cores[core_name]
-					core.on_stop(self)
-
-					self:update_infotext()
+					on_core_removed(self, stack:get_name())
 				end
 			end,
 
 			allow_take = function(inv, listname, index, stack, player)
-				if listname == "wield_item" then
+				if listname == "wield_item" or not can_access(self, player) then
 					return 0
 				end
 				return stack:get_count()
 			end,
 
 			on_move = function(inv, from_list, from_index, to_list, to_index, count, player)
-				if to_list == "core" or from_list == "core" then
-					local core_name = inv:get_stack(to_list, to_index):get_name()
-					local core = maidroid.registered_cores[core_name]
-
-					if to_list == "core" then
-						core.on_start(self)
-					elseif from_list == "core" then
-						core.on_stop(self)
-					end
-
-					self:update_infotext()
+				if from_list == to_list then
+					return
+				elseif to_list == "core" then
+					on_core_inserted(self)
+				elseif from_list == "core" then
+					on_core_removed(self, inv:get_stack(to_list, to_index):get_name())
 				end
 			end,
 
 			allow_move = function(inv, from_list, from_index, to_list, to_index, count, player)
-				if to_list == "wield_item" then
+				if to_list == "wield_item" or from_list == "wield_item"
+				or not can_access(self, player) then
 					return 0
 				end
 
@@ -441,9 +532,6 @@ function maidroid.register_maidroid(product_name, def)
 	-- create_formspec_string returns a string that represents a formspec definition.
 	local function create_formspec_string(self)
 		return "size[8,9]"
-			.. default.gui_bg
-			.. default.gui_bg_img
- 			.. default.gui_slots
 			.. "list[detached:"..self.inventory_name..";main;0,0;4,4;]"
 			.. "label[4.5,1;core]"
 			.. "list[detached:"..self.inventory_name..";core;4.5,1.5;1,1;]"
@@ -456,23 +544,25 @@ function maidroid.register_maidroid(product_name, def)
 	-- on_activate is a callback function that is called when the object is created or recreated.
 	local function on_activate(self, staticdata)
 		-- parse the staticdata, and compose a inventory.
-		if staticdata == "" then
-			self.manufacturing_number = maidroid.manufacturing_data[product_name]
-			maidroid.manufacturing_data[product_name] = maidroid.manufacturing_data[product_name] + 1
-			create_inventory(self)
+		local data = staticdata ~= "" and minetest.deserialize(staticdata) or {}
 
-		else
-			-- if static data is not empty string, this object has beed already created.
-			local data = minetest.deserialize(staticdata)
+		self.nametag = data["nametag"] or ""
+		self.owner_name = data["owner_name"] or ""
+		self.pause = data["pause"] or false
 
-			self.manufacturing_number = data["manufacturing_number"]
-			self.nametag = data["nametag"]
-			self.owner_name = data["owner_name"]
+		local number = data["manufacturing_number"]
+		if number == nil or active_maidroids[get_inventory_name(product_name, number)] then
+			-- a new maidroid, or one that got the number of another maidroid
+			-- because an older version lost the counter in a crash.
+			number = take_next_number(product_name)
+		elseif number >= get_next_number(product_name) then
+			storage:set_int(product_name, number + 1)
+		end
+		self.manufacturing_number = number
 
-			local inventory = create_inventory(self)
-			for list_name, list in pairs(data["inventory"]) do
-				inventory:set_list(list_name, list)
-			end
+		local inventory = create_inventory(self)
+		for list_name, list in pairs(data["inventory"] or {}) do
+			inventory:set_list(list_name, list)
 		end
 
 		self:update_infotext()
@@ -482,16 +572,35 @@ function maidroid.register_maidroid(product_name, def)
 		}
 
 		-- attach dummy item to new maidroid.
-		local dummy_item = minetest.add_entity(self.object:getpos(), "maidroid:dummy_item")
+		local dummy_item = minetest.add_entity(self.object:get_pos(), "maidroid:dummy_item")
 		dummy_item:set_attach(self.object, "Arm_R", {x = 0.065, y = 0.50, z = -0.15}, {x = -45, y = 0, z = 0})
 		dummy_item:get_luaentity().maidroid_object = self.object
 
-		local core = self:get_core()
-		if core ~= nil then
-			core.on_start(self)
-		else
-			self.object:setvelocity{x = 0, y = 0, z = 0}
-			self.object:setacceleration{x = 0, y = -10, z = 0}
+		self.object:set_velocity{x = 0, y = 0, z = 0}
+		self.object:set_acceleration{x = 0, y = -10, z = 0}
+
+		-- the core is started by on_step.
+		self.running = false
+		self.core_started = false
+	end
+
+	-- on_deactivate is a callback function that is called when the object is unloaded or removed.
+	local function on_deactivate(self, removal)
+		if active_maidroids[self.inventory_name] == self then
+			active_maidroids[self.inventory_name] = nil
+			if removal then
+				minetest.remove_detached_inventory(self.inventory_name)
+			end
+		end
+	end
+
+	-- on_death is a callback function that is called when the maidroid dies.
+	local function on_death(self)
+		local pos = self.object:get_pos()
+		for _, list in pairs(self:get_inventory():get_lists()) do
+			for _, stack in ipairs(list) do
+				minetest.add_item(pos, stack)
+			end
 		end
 	end
 
@@ -502,6 +611,7 @@ function maidroid.register_maidroid(product_name, def)
 			["manufacturing_number"] = self.manufacturing_number,
 			["nametag"] = self.nametag,
 			["owner_name"] = self.owner_name,
+			["pause"] = self.pause,
 			["inventory"] = {},
 		}
 
@@ -519,22 +629,25 @@ function maidroid.register_maidroid(product_name, def)
 
 	-- maidroid.maidroid.pickup_item pickup items placed and put it to main slot.
 	local function pickup_item(self)
-		local pos = self.object:getpos()
+		local pos = self.object:get_pos()
 		local radius = 1.0
 		local all_objects = minetest.get_objects_inside_radius(pos, radius)
 
 		for _, obj in ipairs(all_objects) do
-			if not obj:is_player() and obj:get_luaentity() then
-				local itemstring = obj:get_luaentity().itemstring
+			local luaentity = obj:get_luaentity()
 
-				if minetest.registered_items[itemstring] ~= nil then
-					local inv = self:get_inventory()
-					local stack = ItemStack(itemstring)
-					local leftover = inv:add_item("main", stack)
+			if luaentity and luaentity.name == "__builtin:item" then
+				local stack = ItemStack(luaentity.itemstring)
 
-					minetest.add_item(obj:getpos(), leftover)
-					obj:get_luaentity().itemstring = ""
-					obj:remove()
+				if not stack:is_empty() and stack:is_known() then
+					local leftover = self:add_item_to_main(stack)
+
+					if leftover:is_empty() then
+						luaentity.itemstring = ""
+						obj:remove()
+					elseif leftover:get_count() < stack:get_count() then
+						luaentity:set_item(leftover)
+					end
 				end
 			end
 		end
@@ -542,8 +655,10 @@ function maidroid.register_maidroid(product_name, def)
 
 	-- on_step is a callback function that is called every delta times.
 	local function on_step(self, dtime)
+		set_running(self, should_run(self))
+
 		-- if owner didn't login, the maidroid does nothing.
-		if not minetest.get_player_by_name(self.owner_name) then
+		if not self:get_owner() then
 			return
 		end
 
@@ -552,13 +667,18 @@ function maidroid.register_maidroid(product_name, def)
 
 		-- do core method.
 		local core = self:get_core()
-		if (not self.pause) and core then
+		if self.running and core then
 			core.on_step(self, dtime)
 		end
 	end
 
 	-- on_rightclick is a callback function that is called when a player right-click them.
 	local function on_rightclick(self, clicker)
+		if not self:is_operable_by(clicker) then
+			minetest.chat_send_player(clicker:get_player_name(),
+				"This maidroid is owned by " .. self.owner_name .. ".")
+			return
+		end
 		minetest.show_formspec(
 			clicker:get_player_name(),
 			"maidroid:gui",
@@ -567,39 +687,32 @@ function maidroid.register_maidroid(product_name, def)
 	end
 
 	-- on_punch is a callback function that is called when a player punch then.
-	local function on_punch(self, puncher, time_from_last_punch, tool_capabilities, dir)
-		local core = self:get_core()
-		if self.pause == true then
-			self.pause = false
-			if core then
-				core.on_resume(self)
-			end
-		else
-			self.pause = true
-			if core then
-				core.on_pause(self)
-			end
+	local function on_punch(self, puncher)
+		if not (puncher and puncher:is_player()) then
+			return
 		end
 
-		self:update_infotext()
+		if self:is_operable_by(puncher) then
+			self.pause = not self.pause
+			set_running(self, should_run(self))
+			self:update_infotext()
+		end
+		return true -- a punch by a player is an operation, it doesn't hurt.
 	end
 
 	-- register a definition of a new maidroid.
 	minetest.register_entity(product_name, {
-		-- basic initial properties
-		hp_max                       = def.hp_max,
-		weight                       = def.weight,
-		mesh                         = def.mesh,
-		textures                     = def.textures,
-
-		physical                     = true,
-		visual                       = "mesh",
-		visual_size                  = {x = 7.5, y = 7.5},
-		collisionbox                 = {-0.25, -0.375, -0.25, 0.25, 0.75, 0.25},
-		is_visible                   = true,
-		makes_footstep_sound         = true,
-		infotext                     = "",
-		nametag                      = "",
+		initial_properties = {
+			hp_max              = def.hp_max,
+			mesh                = def.mesh,
+			textures            = def.textures,
+			physical            = true,
+			visual              = "mesh",
+			visual_size         = {x = 7.5, y = 7.5},
+			collisionbox        = {-0.25, -0.375, -0.25, 0.25, 0.75, 0.25},
+			is_visible          = true,
+			makes_footstep_sound = true,
+		},
 
 		-- extra initial properties
 		pause                        = false,
@@ -608,6 +721,8 @@ function maidroid.register_maidroid(product_name, def)
 
 		-- callback methods.
 		on_activate                  = on_activate,
+		on_deactivate                = on_deactivate,
+		on_death                     = on_death,
 		on_step                      = on_step,
 		on_rightclick                = on_rightclick,
 		on_punch                     = on_punch,
@@ -618,6 +733,8 @@ function maidroid.register_maidroid(product_name, def)
 		get_core                     = maidroid.maidroid.get_core,
 		get_core_name                = maidroid.maidroid.get_core_name,
 		get_nearest_player           = maidroid.maidroid.get_nearest_player,
+		get_owner                    = maidroid.maidroid.get_owner,
+		is_operable_by               = maidroid.maidroid.is_operable_by,
 		get_front                    = maidroid.maidroid.get_front,
 		get_front_node               = maidroid.maidroid.get_front_node,
 		get_look_direction           = maidroid.maidroid.get_look_direction,

@@ -138,16 +138,25 @@ jmp start
 このコアが埋め込まれた Maidroid はプレイヤーを追跡し, 自分の周りが暗いと判断したら松明を設置し, 周りを照らしてくれます.
 採掘の際には結構役に立つと思われます.
 
+## 所有者
+
+卵を投げたプレイヤーが Maidroid の所有者になります. Maidroid は所有者に付いていき, 所有者がログインしている間だけ働きます.
+インベントリを開く, 殴って一時停止する, 名前を付ける, 捕獲する, といった操作ができるのは所有者 (と `protection_bypass` 権限を持つプレイヤー) だけです.
+捕獲した Maidroid を放すと, 放したプレイヤーが新しい所有者になります.
+
 ## 依存 MOD
 
 - bucket
 - default
 - dye
+- farming
+- wool
 - [pdisc?](https://github.com/HybridDog/pdisc)
 
 ## 必要条件
 
-- Minetest v0.4.14 以降
+- Luanti (Minetest) 5.x (5.18.1 と 5.19.0-dev で動作確認)
+- Minetest Game
 
 ## ライセンス
 

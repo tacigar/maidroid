@@ -30,6 +30,12 @@ This mod is inspired littleMaidMob mod (for Minecraft), and provides maid robots
 2. Open formspec by right-clicking the maidroid, and put the core created into `Core` slot.
 3. Then, the maidroid will be activated.
 
+### Owner
+
+The player who throws an egg owns the maidroid. Maidroids follow and work for their owner, and only while the owner is online.
+Only the owner (or a player with the `protection_bypass` privilege) can open the inventory, pause it by punching, rename it or capture it.
+Releasing a captured maidroid makes the releasing player its owner.
+
 ### Recipes / Dye and Egg / Dye and Core
 
 ```
@@ -112,11 +118,14 @@ jmp start
 - bucket
 - default
 - dye
-- [pdisc](https://github.com/HybridDog/pdisc)?
+- farming
+- wool
+- [pdisc](https://github.com/HybridDog/pdisc) (optional, for the OCR core)
 
 ## Requirements
 
-- Minetest v0.4.14 or later
+- Luanti (Minetest) 5.x. Tested with 5.18.1 and 5.19.0-dev.
+- Minetest Game
 
 ## Forum Topic
 

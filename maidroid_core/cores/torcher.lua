@@ -9,23 +9,29 @@ local PLACE_TIME = 4
 
 local function on_start(self)
 	self.state = state.IDLE
-	self.object:setacceleration{x = 0, y = -10, z = 0}
-	self.object:setvelocity{x = 0, y = 0, z = 0}
+	self.object:set_acceleration{x = 0, y = -10, z = 0}
+	self.object:set_velocity{x = 0, y = 0, z = 0}
 	self.time_counter = -1
 	self.is_placing = false
 end
 
 local function on_stop(self)
 	self.state = nil
-	self.object:setvelocity{x = 0, y = 0, z = 0}
+	self.object:set_velocity{x = 0, y = 0, z = 0}
 	self:set_animation(maidroid.animation_frames.STAND)
 	self.time_counter = nil
 	self.is_placing = nil
 end
 
-local function is_dark(pos)
-	local light_level = minetest.get_node_light(pos)
-	return light_level <= 5
+-- needs_torch reports whether it is dark at a position where a torch can stand.
+local function needs_torch(pos)
+	local light_level = minetest.get_node_light(pos) -- nil if not loaded.
+	if light_level == nil or light_level > 5 or minetest.get_node(pos).name ~= "air" then
+		return false
+	end
+	local under = minetest.get_node(vector.add(pos, {x = 0, y = -1, z = 0}))
+	local def = minetest.registered_nodes[under.name]
+	return def ~= nil and def.walkable
 end
 
 local function on_step(self, dtime)
@@ -49,11 +55,8 @@ local function on_step(self, dtime)
 			}
 
 			if wield_stack:get_name() == "default:torch" then
-				local res_stack, success = minetest.item_place_node(wield_stack, owner, pointed_thing)
-				if success then
-					res_stack:take_item(1)
-					self:set_wield_item_stack(res_stack)
-				end
+				-- item_place_node takes the torch from the stack if it was placed.
+				self:set_wield_item_stack(minetest.item_place_node(wield_stack, owner, pointed_thing))
 			end
 			self.is_placing = false
 		else
@@ -61,29 +64,33 @@ local function on_step(self, dtime)
 		end
 	end
 
-	local player = self:get_nearest_player(10)
+	local player = self:get_owner(10)
 	if player == nil then
+		if self.state == state.ACCOMPANY then
+			self.state = state.IDLE
+			self.object:set_velocity{x = 0, y = self.object:get_velocity().y, z = 0}
+		end
 		self:set_animation(maidroid.animation_frames.STAND)
 		return
 	end
 
-	local position = self.object:getpos()
-	local player_position = player:getpos()
+	local position = self.object:get_pos()
+	local player_position = player:get_pos()
 	local direction = vector.subtract(player_position, position)
-	local velocity = self.object:getvelocity()
+	local velocity = self.object:get_velocity()
 
 	if vector.length(direction) < 3 then
 		if self.state == state.ACCOMPANY then
 			self:set_animation(maidroid.animation_frames.STAND)
 			self.state = state.IDLE
-			self.object:setvelocity{x = 0, y = velocity.y, z = 0}
+			self.object:set_velocity{x = 0, y = velocity.y, z = 0}
 		end
 
 		if not self.is_placing then
 			local front = self:get_front() -- if it is dark, set touch.
 			local wield_stack = self:get_wield_item_stack()
 
-			if is_dark(front)
+			if needs_torch(front)
 			and (wield_stack:get_name() == "default:torch"
 			or self:move_main_to_wield(function (itemname) return itemname == "default:torch" end)) then
 				self.time_counter = 0
@@ -97,13 +104,13 @@ local function on_step(self, dtime)
 			self:set_animation(maidroid.animation_frames.WALK)
 			self.state = state.ACCOMPANY
 		end
-		self.object:setvelocity{x = direction.x, y = velocity.y, z = direction.z} -- TODO
+		self.object:set_velocity{x = direction.x, y = velocity.y, z = direction.z} -- TODO
 
 		if not self.is_placing then
 			local front = self:get_front() -- if it is dark, set touch.
 			local wield_stack = self:get_wield_item_stack()
 
-			if is_dark(front)
+			if needs_torch(front)
 			and (wield_stack:get_name() == "default:torch"
 			or self:move_main_to_wield(function (itemname) return itemname == "default:torch" end)) then
 				self.time_counter = 0
@@ -119,7 +126,7 @@ local function on_step(self, dtime)
 		local front_node = self:get_front_node()
 		if front_node.name ~= "air" and minetest.registered_nodes[front_node.name] ~= nil
 		and minetest.registered_nodes[front_node.name].walkable then
-			self.object:setvelocity{x = direction.x, y = 5, z = direction.z}
+			self.object:set_velocity{x = direction.x, y = 5, z = direction.z}
 		end
 	end
 end

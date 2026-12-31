@@ -4,9 +4,6 @@
 ------------------------------------------------------------
 
 local formspec = "size[4,1.25]"
-			.. default.gui_bg
-			.. default.gui_bg_img
- 			.. default.gui_slots
 			.. "button_exit[3,0.25;1,0.875;apply_name;Apply]"
 			.. "field[0.5,0.5;2.75,1;name;name;%s]"
 
@@ -29,14 +26,15 @@ minetest.register_craftitem("maidroid_tool:nametag", {
 			local name = luaentity.name
 
 			if maidroid.is_maidroid(name) then
-				local player_name = user:get_player_name()
-				local nametag = luaentity.nametag or ""
+				if not luaentity:is_operable_by(user) then
+					return nil
+				end
 
+				local player_name = user:get_player_name()
+				local nametag = minetest.formspec_escape(luaentity.nametag or "")
+
+				maidroid_buf[player_name] = obj
 				minetest.show_formspec(player_name, "maidroid_tool:nametag", formspec:format(nametag))
-				maidroid_buf[player_name] = {
-					object = obj,
-					itemstack = itemstack
-				}
 			end
 		end
 		return nil
@@ -49,20 +47,26 @@ minetest.register_on_player_receive_fields(function(player, formname, fields)
 	end
 
 	local player_name = player:get_player_name()
-	if fields.name then
-		local luaentity = maidroid_buf[player_name].object:get_luaentity()
-		if luaentity then
-			luaentity.nametag = fields.name
+	local object = maidroid_buf[player_name]
+	maidroid_buf[player_name] = nil
 
-			luaentity.object:set_properties{
-				nametag = fields.name,
-			}
-
-			local itemstack = maidroid_buf[player_name].itemstack
-			itemstack:take_item()
-			player:set_wielded_item(itemstack)
-		end
+	if object == nil or fields.name == nil then
+		return
 	end
 
-	maidroid_buf[player_name] = nil
+	-- the maidroid may be gone, and the player may wield another item now.
+	local luaentity = object:get_luaentity()
+	local itemstack = player:get_wielded_item()
+	if luaentity and luaentity:is_operable_by(player)
+	and itemstack:get_name() == "maidroid_tool:nametag" then
+		luaentity.nametag = fields.name
+		object:set_nametag_attributes{text = fields.name}
+
+		itemstack:take_item()
+		player:set_wielded_item(itemstack)
+	end
+end)
+
+minetest.register_on_leaveplayer(function(player)
+	maidroid_buf[player:get_player_name()] = nil
 end)

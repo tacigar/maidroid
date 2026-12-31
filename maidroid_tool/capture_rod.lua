@@ -10,6 +10,9 @@ minetest.register_tool("maidroid_tool:capture_rod", {
 
 		local obj = pointed_thing.ref
 		local luaentity = obj:get_luaentity()
+		if not luaentity then -- a player.
+			return
+		end
 		if not maidroid.is_maidroid(luaentity.name) then
 			if luaentity.name == "__builtin:item" then
 				luaentity:on_punch(user)
@@ -17,14 +20,20 @@ minetest.register_tool("maidroid_tool:capture_rod", {
 			return
 		end
 
-		local drop_pos = vector.add(obj:getpos(), {x = 0, y = 1, z = 0})
+		if not luaentity:is_operable_by(user) then
+			minetest.chat_send_player(user:get_player_name(),
+				"This maidroid is owned by " .. luaentity.owner_name .. ".")
+			return
+		end
+
+		local drop_pos = vector.add(obj:get_pos(), {x = 0, y = 1, z = 0})
 		local maidroid_name = string.split(luaentity.name, ":")[2]
 		local stack = ItemStack("maidroid_tool:captured_" .. maidroid_name .. "_egg")
-		stack:set_metadata(luaentity:get_staticdata())
+		stack:get_meta():set_string("", luaentity:get_staticdata())
 
 		obj:remove()
 		minetest.add_item(drop_pos, stack)
-		itemstack:add_wear(65535 / (rod_uses - 1))
+		itemstack:add_wear(math.floor(65535 / (rod_uses - 1)))
 
 		minetest.sound_play("maidroid_tool_capture_rod_use", {pos = drop_pos})
 		minetest.add_particlespawner({
@@ -64,23 +73,23 @@ for name, _ in pairs(maidroid.registered_maidroids) do
 			if pointed_thing.type ~= "node" then
 				if pointed_thing.type == "object" then
 					local luaentity = pointed_thing.ref:get_luaentity()
-					if luaentity.name == "__builtin:item" then
+					if luaentity and luaentity.name == "__builtin:item" then
 						luaentity:on_punch(user)
 					end
 				end
 				return
 			end
 
-			local meta = itemstack:get_metadata()
-			local obj = minetest.add_entity(pointed_thing.above, name)
-			local luaentity = obj:get_luaentity()
-			luaentity:set_yaw_by_direction(vector.subtract(user:getpos(), obj:getpos()))
-			luaentity:on_activate(meta)
+			-- the user becomes the owner, so that a maidroid can be handed over.
+			local luaentity = maidroid.spawn(pointed_thing.above, name,
+				user:get_player_name(), itemstack:get_meta():get_string(""))
+			if not luaentity then
+				return
+			end
+			local obj = luaentity.object
+			luaentity:set_yaw_by_direction(vector.subtract(user:get_pos(), obj:get_pos()))
 
-			-- FIXME: this is workaround
-			maidroid.manufacturing_data[name] = maidroid.manufacturing_data[name] - 1
-
-			local pos = vector.add(obj:getpos(), {x = 0, y = -0.2, z = 0})
+			local pos = vector.add(obj:get_pos(), {x = 0, y = -0.2, z = 0})
 			minetest.sound_play("maidroid_tool_capture_rod_open_egg", {pos = pos})
 			minetest.add_particlespawner({
 				amount = 30,

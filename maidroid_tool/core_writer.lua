@@ -8,9 +8,13 @@ do -- register core writer
 	local dye_item_map = {
 		["dye:red"]    = "maidroid_core:basic",
 		["dye:yellow"] = "maidroid_core:farming",
-		["dye:white"]  = "maidroid_core:ocr",
-		["dye:orange"] = "maidroid_core:torcher"
+		["dye:orange"] = "maidroid_core:torcher",
 	}
+
+	-- the OCR core is only registered if pdisc is installed.
+	if minetest.registered_items["maidroid_core:ocr"] then
+		dye_item_map["dye:white"] = "maidroid_core:ocr"
+	end
 
 	local node_box = {
 		type = "fixed",
@@ -33,9 +37,6 @@ do -- register core writer
 
 	local formspec = {
 		["inactive"] = "size[8,9]"
-			.. default.gui_bg
-			.. default.gui_bg_img
-			.. default.gui_slots
 			.. "label[3.75,0;Core]"
 			.. "list[current_name;main;3.5,0.5;1,1;]"
 			.. "label[2.75,2;Coal]"
@@ -49,16 +50,13 @@ do -- register core writer
 
 		["active"] = function(time)
 			local arrow_percent = (100 / 40) * time
-			local merter_percent = 0
+			local meter_percent
 			if time % 16 >= 8 then
 				meter_percent = (8 - (time % 8)) * (100 / 8)
 			else
 				meter_percent = (time % 8) * (100 / 8)
 			end
 			return "size[8,9]"
-				.. default.gui_bg
-				.. default.gui_bg_img
-				.. default.gui_slots
 				.. "label[3.75,0;Core]"
 				.. "list[current_name;main;3.5,0.5;1,1;]"
 				.. "label[2.75,2;Coal]"
@@ -93,7 +91,7 @@ do -- register core writer
 			"maidroid_tool_core_writer_right.png^[transformFX",
 			{
 				backface_culling = false,
-				image = "maidroid_tool_core_writer_front_active.png^[transformFX",
+				name = "maidroid_tool_core_writer_front_active.png^[transformFX",
 
 				animation = {
 					type      = "vertical_frames",
@@ -104,7 +102,7 @@ do -- register core writer
 			},
 			{
 				backface_culling = false,
-				image = "maidroid_tool_core_writer_front_active.png",
+				name = "maidroid_tool_core_writer_front_active.png",
 
 				animation = {
 					type      = "vertical_frames",
@@ -116,38 +114,47 @@ do -- register core writer
 		},
 	}
 
+	local function get_entity_position(pos)
+		return {x = pos.x, y = pos.y + 0.65, z = pos.z}
+	end
+
 	-- get_nearest_core_entity returns the nearest core entity.
 	local function get_nearest_core_entity(pos)
-		pos.y = pos.y + 0.65
-		local all_objects = minetest.get_objects_inside_radius(pos, 0.1)
+		local all_objects = minetest.get_objects_inside_radius(get_entity_position(pos), 0.1)
 		for _, object in ipairs(all_objects) do
-			if object:get_luaentity().name == "maidroid_tool:core_entity" then
-				return object:get_luaentity()
+			local luaentity = object:get_luaentity()
+			if luaentity and luaentity.name == "maidroid_tool:core_entity" then
+				return luaentity
 			end
 		end
 		return nil
 	end
 
+	local function add_core_entity(pos)
+		local object = minetest.add_entity(get_entity_position(pos), "maidroid_tool:core_entity")
+		return object and object:get_luaentity()
+	end
+
+	-- the entity may be lost, for example by /clearobjects.
 	local function on_deactivate(pos)
-		local core_entity = get_nearest_core_entity(pos)
-		core_entity:stop_rotate()
+		local core_entity = get_nearest_core_entity(pos) or add_core_entity(pos)
+		if core_entity then
+			core_entity:stop_rotate()
+		end
 	end
 
 	local function on_activate(pos)
-		local core_entity = get_nearest_core_entity(pos)
-		core_entity:start_rotate()
-	end
-
-	local function on_metadata_inventory_put_to_main(pos)
-		local entity_position = {
-			x = pos.x, y = pos.y + 0.65, z = pos.z,
-		}
-		minetest.add_entity(entity_position, "maidroid_tool:core_entity")
+		local core_entity = get_nearest_core_entity(pos) or add_core_entity(pos)
+		if core_entity then
+			core_entity:start_rotate()
+		end
 	end
 
 	local function on_metadata_inventory_take_from_main(pos)
 		local core_entity = get_nearest_core_entity(pos)
-		core_entity.object:remove()
+		if core_entity then
+			core_entity.object:remove()
+		end
 	end
 
 	maidroid_tool._aux.register_writer("maidroid_tool:core_writer", {
@@ -161,7 +168,7 @@ do -- register core writer
 		on_deactivate                         = on_deactivate,
 		empty_itemname                        = "maidroid_core:empty",
 		dye_item_map                          = dye_item_map,
-		on_metadata_inventory_put_to_main     = on_metadata_inventory_put_to_main,
+		on_metadata_inventory_put_to_main     = add_core_entity,
 		on_metadata_inventory_take_from_main  = on_metadata_inventory_take_from_main,
 	})
 
@@ -195,6 +202,7 @@ do
 		node_box    = node_box,
 		paramtype   = "light",
 		paramtype2  = "facedir",
+		groups      = {not_in_creative_inventory = 1},
 	})
 
 	local function on_activate(self, staticdata)
@@ -228,10 +236,13 @@ do
 	end
 
 	minetest.register_entity("maidroid_tool:core_entity", {
-		physical        = false,
-		visual          = "wielditem",
-		visual_size     = {x = 0.5, y = 0.5},
-		collisionbox    = {0, 0, 0, 0, 0, 0},
+		initial_properties = {
+			physical     = false,
+			visual       = "wielditem",
+			visual_size  = {x = 0.5, y = 0.5},
+			collisionbox = {0, 0, 0, 0, 0, 0},
+		},
+
 		on_activate     = on_activate,
 		start_rotate    = start_rotate,
 		stop_rotate     = stop_rotate,
