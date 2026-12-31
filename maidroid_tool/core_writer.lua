@@ -110,38 +110,47 @@ do -- register core writer
 		},
 	}
 
+	local function get_entity_position(pos)
+		return {x = pos.x, y = pos.y + 0.65, z = pos.z}
+	end
+
 	-- get_nearest_core_entity returns the nearest core entity.
 	local function get_nearest_core_entity(pos)
-		pos.y = pos.y + 0.65
-		local all_objects = minetest.get_objects_inside_radius(pos, 0.1)
+		local all_objects = minetest.get_objects_inside_radius(get_entity_position(pos), 0.1)
 		for _, object in ipairs(all_objects) do
-			if object:get_luaentity().name == "maidroid_tool:core_entity" then
-				return object:get_luaentity()
+			local luaentity = object:get_luaentity()
+			if luaentity and luaentity.name == "maidroid_tool:core_entity" then
+				return luaentity
 			end
 		end
 		return nil
 	end
 
+	local function add_core_entity(pos)
+		local object = minetest.add_entity(get_entity_position(pos), "maidroid_tool:core_entity")
+		return object and object:get_luaentity()
+	end
+
+	-- the entity may be lost, for example by /clearobjects.
 	local function on_deactivate(pos)
-		local core_entity = get_nearest_core_entity(pos)
-		core_entity:stop_rotate()
+		local core_entity = get_nearest_core_entity(pos) or add_core_entity(pos)
+		if core_entity then
+			core_entity:stop_rotate()
+		end
 	end
 
 	local function on_activate(pos)
-		local core_entity = get_nearest_core_entity(pos)
-		core_entity:start_rotate()
-	end
-
-	local function on_metadata_inventory_put_to_main(pos)
-		local entity_position = {
-			x = pos.x, y = pos.y + 0.65, z = pos.z,
-		}
-		minetest.add_entity(entity_position, "maidroid_tool:core_entity")
+		local core_entity = get_nearest_core_entity(pos) or add_core_entity(pos)
+		if core_entity then
+			core_entity:start_rotate()
+		end
 	end
 
 	local function on_metadata_inventory_take_from_main(pos)
 		local core_entity = get_nearest_core_entity(pos)
-		core_entity.object:remove()
+		if core_entity then
+			core_entity.object:remove()
+		end
 	end
 
 	maidroid_tool._aux.register_writer("maidroid_tool:core_writer", {
@@ -155,7 +164,7 @@ do -- register core writer
 		on_deactivate                         = on_deactivate,
 		empty_itemname                        = "maidroid_core:empty",
 		dye_item_map                          = dye_item_map,
-		on_metadata_inventory_put_to_main     = on_metadata_inventory_put_to_main,
+		on_metadata_inventory_put_to_main     = add_core_entity,
 		on_metadata_inventory_take_from_main  = on_metadata_inventory_take_from_main,
 	})
 

@@ -123,35 +123,39 @@ do -- register egg writer
 		},
 	}
 
+	local function get_entity_position(pos)
+		return {x = pos.x, y = pos.y + 0.25, z = pos.z} -- egg entity is above.
+	end
+
 	local function get_nearest_egg_entity(pos)
-		pos.y = pos.y + 0.25 -- egg entity is above.
-		local all_objects = minetest.get_objects_inside_radius(pos, 0.35)
+		local all_objects = minetest.get_objects_inside_radius(get_entity_position(pos), 0.35)
 		for _, object in ipairs(all_objects) do
-			if object:get_luaentity() ~= nil and object:get_luaentity().name == "maidroid_tool:egg_entity" then
-				return object:get_luaentity()
+			local luaentity = object:get_luaentity()
+			if luaentity and luaentity.name == "maidroid_tool:egg_entity" then
+				return luaentity
 			end
 		end
 		return nil
 	end
 
+	local function add_egg_entity(pos)
+		local object = minetest.add_entity(get_entity_position(pos), "maidroid_tool:egg_entity")
+		return object and object:get_luaentity()
+	end
+
+	-- the entity may be lost, for example by /clearobjects.
 	local function on_deactivate(pos, output)
-		local egg_entity = get_nearest_egg_entity(pos)
-		egg_entity:stop_move(output)
+		local egg_entity = get_nearest_egg_entity(pos) or add_egg_entity(pos)
+		if egg_entity then
+			egg_entity:stop_move(output)
+		end
 	end
 
 	local function on_activate(pos)
-		local egg_entity = get_nearest_egg_entity(pos)
-		egg_entity.object:set_properties{textures={"maidroid:empty_egg"}}
-		egg_entity:start_move(output)
-	end
-
-	local function on_metadata_inventory_put_to_main(pos)
-		local center_position = {
-			x = pos.x, y = pos.y + 0.25, z = pos.z
-		}
-		local egg_entity = minetest.add_entity(center_position, "maidroid_tool:egg_entity")
-		local lua_entity = egg_entity:get_luaentity()
-		lua_entity:initialize(center_position)
+		local egg_entity = get_nearest_egg_entity(pos) or add_egg_entity(pos)
+		if egg_entity then
+			egg_entity:start_move()
+		end
 	end
 
 	local function on_metadata_inventory_take_from_main(pos)
@@ -172,7 +176,7 @@ do -- register egg writer
 		on_deactivate                         = on_deactivate,
 		empty_itemname                        = "maidroid:empty_egg",
 		dye_item_map                          = dye_item_map,
-		on_metadata_inventory_put_to_main     = on_metadata_inventory_put_to_main,
+		on_metadata_inventory_put_to_main     = add_egg_entity,
 		on_metadata_inventory_take_from_main  = on_metadata_inventory_take_from_main,
 	})
 
