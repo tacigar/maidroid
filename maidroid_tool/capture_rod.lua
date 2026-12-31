@@ -10,6 +10,9 @@ minetest.register_tool("maidroid_tool:capture_rod", {
 
 		local obj = pointed_thing.ref
 		local luaentity = obj:get_luaentity()
+		if not luaentity then -- a player.
+			return
+		end
 		if not maidroid.is_maidroid(luaentity.name) then
 			if luaentity.name == "__builtin:item" then
 				luaentity:on_punch(user)
@@ -64,7 +67,7 @@ for name, _ in pairs(maidroid.registered_maidroids) do
 			if pointed_thing.type ~= "node" then
 				if pointed_thing.type == "object" then
 					local luaentity = pointed_thing.ref:get_luaentity()
-					if luaentity.name == "__builtin:item" then
+					if luaentity and luaentity.name == "__builtin:item" then
 						luaentity:on_punch(user)
 					end
 				end
