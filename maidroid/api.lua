@@ -665,10 +665,15 @@ function maidroid.register_maidroid(product_name, def)
 	end
 
 	-- on_punch is a callback function that is called when a player punch then.
-	local function on_punch(self)
+	local function on_punch(self, puncher)
+		if not (puncher and puncher:is_player()) then
+			return
+		end
+
 		self.pause = not self.pause
 		set_running(self, should_run(self))
 		self:update_infotext()
+		return true -- a punch by a player is an operation, it doesn't hurt.
 	end
 
 	-- register a definition of a new maidroid.
