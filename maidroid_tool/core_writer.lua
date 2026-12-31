@@ -46,7 +46,7 @@ do -- register core writer
 
 		["active"] = function(time)
 			local arrow_percent = (100 / 40) * time
-			local merter_percent = 0
+			local meter_percent
 			if time % 16 >= 8 then
 				meter_percent = (8 - (time % 8)) * (100 / 8)
 			else

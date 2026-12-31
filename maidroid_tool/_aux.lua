@@ -109,11 +109,9 @@ function maidroid_tool._aux.register_writer(nodename, options)
 	end
 
 	-- allow_metadata_inventory_move is a common callback for the node.
-	local function allow_metadata_inventory_move(pos, from_list, from_index, _, to_index, _, player)
-		local meta = minetest.get_meta(pos)
-		local inventory = meta:get_inventory()
-		local stack = inventory:get_stack(from_list, from_index)
-		return allow_metadata_inventory_put(pos, listname, to_index, stack, player)
+	-- every slot accepts other items, so that nothing can be moved between them.
+	local function allow_metadata_inventory_move()
+		return 0
 	end
 
 	do -- register a definition of an inactive node.
@@ -138,15 +136,6 @@ function maidroid_tool._aux.register_writer(nodename, options)
 					on_metadata_inventory_put_to_main(pos) -- call on_metadata_inventory_put_to_main callback.
 				end
 			end
-		end
-
-		local function on_metadata_inventory_move(pos, from_list, from_index, _, to_index, _, player)
-			local meta = minetest.get_meta(pos)
-			local inventory = meta:get_inventory()
-			local stack = inventory:get_stack(from_list, from_index)
-
-			-- listname is not set here, is it? ~Hybrid Dog
-			on_metadata_inventory_put(pos, listname, to_index, stack, player)
 		end
 
 		local function on_metadata_inventory_take(pos, listname)
@@ -176,7 +165,6 @@ function maidroid_tool._aux.register_writer(nodename, options)
 			on_timer                       = on_timer,
 			on_construct                   = on_construct,
 			on_metadata_inventory_put      = on_metadata_inventory_put,
-			on_metadata_inventory_move     = on_metadata_inventory_move,
 			on_metadata_inventory_take     = on_metadata_inventory_take,
 			allow_metadata_inventory_put   = allow_metadata_inventory_put,
 			allow_metadata_inventory_move  = allow_metadata_inventory_move,
