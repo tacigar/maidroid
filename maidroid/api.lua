@@ -532,6 +532,16 @@ function maidroid.register_maidroid(product_name, def)
 		end
 	end
 
+	-- on_death is a callback function that is called when the maidroid dies.
+	local function on_death(self)
+		local pos = self.object:get_pos()
+		for _, list in pairs(self:get_inventory():get_lists()) do
+			for _, stack in ipairs(list) do
+				minetest.add_item(pos, stack)
+			end
+		end
+	end
+
 	-- get_staticdata is a callback function that is called when the object is destroyed.
 	local function get_staticdata(self)
 		local inventory = self:get_inventory()
@@ -646,6 +656,7 @@ function maidroid.register_maidroid(product_name, def)
 		-- callback methods.
 		on_activate                  = on_activate,
 		on_deactivate                = on_deactivate,
+		on_death                     = on_death,
 		on_step                      = on_step,
 		on_rightclick                = on_rightclick,
 		on_punch                     = on_punch,
