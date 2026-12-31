@@ -49,11 +49,8 @@ local function on_step(self, dtime)
 			}
 
 			if wield_stack:get_name() == "default:torch" then
-				local res_stack, success = minetest.item_place_node(wield_stack, owner, pointed_thing)
-				if success then
-					res_stack:take_item(1)
-					self:set_wield_item_stack(res_stack)
-				end
+				-- item_place_node takes the torch from the stack if it was placed.
+				self:set_wield_item_stack(minetest.item_place_node(wield_stack, owner, pointed_thing))
 			end
 			self.is_placing = false
 		else
