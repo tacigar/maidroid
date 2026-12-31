@@ -523,9 +523,12 @@ function maidroid.register_maidroid(product_name, def)
 	end
 
 	-- on_deactivate is a callback function that is called when the object is unloaded or removed.
-	local function on_deactivate(self)
+	local function on_deactivate(self, removal)
 		if active_maidroids[self.inventory_name] == self then
 			active_maidroids[self.inventory_name] = nil
+			if removal then
+				minetest.remove_detached_inventory(self.inventory_name)
+			end
 		end
 	end
 
